@@ -1,4 +1,4 @@
-
+import { paginationParameters, paginatedResponse, invalidListQuery } from "../pagination.js";
 import { DELIVERY_STATUS } from "../../constants/index.js";
 import { uploadOperation } from "../upload.js";
 
@@ -73,7 +73,7 @@ const errorResponse = (description, errors) => ({
 const errors = {
   invalidObjectId: {
     code: "INVALID_OBJECT_ID",
-    message: "El identificador proporcionado no es válido",
+    message: "El ID proporcionado no es válido",
   },
 
   validation: {
@@ -93,12 +93,12 @@ const errors = {
 
   invalidTransition: {
     code: "DELIVERY_INVALID_STATUS_TRANSITION",
-    message: "Transición de estado de entrega no permitida",
+    message: "La transición de estado de la entrega no está permitida",
   },
 
   invalidDriver: {
     code: "DELIVERY_INVALID_DRIVER",
-    message: "El usuario indicado no es un repartidor válido",
+    message: "El usuario asignado no es un repartidor válido",
   },
 
   driverNotFound: {
@@ -108,12 +108,12 @@ const errors = {
 
   orderNotEligible: {
     code: "DELIVERY_ORDER_NOT_ELIGIBLE",
-    message: "El pedido no está habilitado para una entrega",
+    message: "El pedido no cumple las condiciones para generar o actualizar una entrega",
   },
 
   cannotDelete: {
     code: "DELIVERY_CANNOT_BE_DELETED",
-    message: "La entrega no puede eliminarse",
+    message: "La entrega no puede eliminarse porque debe conservarse su historial",
   },
 
   orderNotFound: {
@@ -156,19 +156,20 @@ const deliveryPaths = {
     get: {
       tags: ["Deliveries"],
       summary: "Listar entregas",
-      description:
-        "Obtiene las entregas registradas, incluyendo los datos poblados del pedido y del repartidor cuando corresponda.",
+      description: "Devuelve una página de entregas con un resumen del pedido y sin los comprobantes.",
       operationId: "getAllDeliveries",
+      parameters: [
+        ...paginationParameters,
+        { name: "status", in: "query", schema: { type: "string", enum: Object.values(DELIVERY_STATUS) } },
+      ],
 
       responses: {
         200: {
           description: "Entregas obtenidas correctamente.",
-          ...successResponse({
-            type: "array",
-            items: schemaRef("DeliveryPopulated"),
-          }),
+          ...paginatedResponse(schemaRef("DeliveryListItem")),
         },
 
+        400: invalidListQuery,
         500: internalError,
       },
     },

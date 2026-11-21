@@ -45,6 +45,10 @@ const productSchema = new mongoose.Schema(
   }
 );
 
+productSchema.index({ createdAt: -1, _id: -1 });
+productSchema.index({ status: 1, createdAt: -1, _id: -1 });
+productSchema.index({ category: 1, createdAt: -1, _id: -1 });
+
 const Product = mongoose.model("Product", productSchema);
 
 export default Product;

@@ -1,4 +1,5 @@
-
+import { USER_ROLES } from "../../constants/index.js";
+import { paginationParameters, paginatedResponse, invalidListQuery } from "../pagination.js";
 import { uploadOperation } from "../upload.js";
 
 const schemaRef = (name) => ({
@@ -71,17 +72,18 @@ const userPaths = {
     get: {
       tags: ["Users"],
       summary: "Listar usuarios",
-      description:
-        "Obtiene todos los usuarios registrados. Las contraseñas no se incluyen en la respuesta.",
+      description: "Devuelve una página de usuarios sin contraseñas ni documentos adjuntos.",
       operationId: "getAllUsers",
+      parameters: [
+        ...paginationParameters,
+        { name: "role", in: "query", schema: { type: "string", enum: Object.values(USER_ROLES) } },
+      ],
       responses: {
         200: {
           description: "Usuarios obtenidos correctamente.",
-          ...successResponse({
-            type: "array",
-            items: schemaRef("User"),
-          }),
+          ...paginatedResponse(schemaRef("UserListItem")),
         },
+        400: invalidListQuery,
         500: errorResponse(
           "Error interno del servidor.",
           "INTERNAL_SERVER_ERROR",
@@ -117,7 +119,7 @@ const userPaths = {
         409: errorResponse(
           "El correo electrónico ya está registrado.",
           "EMAIL_ALREADY_EXISTS",
-          "El correo electrónico ya está registrado"
+          "Ya existe un usuario con ese email"
         ),
         500: errorResponse(
           "Error interno del servidor.",
@@ -145,7 +147,7 @@ const userPaths = {
         400: errorResponse(
           "El identificador no tiene un formato válido.",
           "INVALID_OBJECT_ID",
-          "El identificador proporcionado no es válido"
+          "El ID proporcionado no es válido"
         ),
         404: errorResponse(
           "No existe un usuario con el identificador indicado.",
@@ -192,7 +194,7 @@ const userPaths = {
         409: errorResponse(
           "El correo electrónico ya está registrado.",
           "EMAIL_ALREADY_EXISTS",
-          "El correo electrónico ya está registrado"
+          "Ya existe un usuario con ese email"
         ),
         500: errorResponse(
           "Error interno del servidor.",
@@ -219,7 +221,7 @@ const userPaths = {
         400: errorResponse(
           "El identificador no tiene un formato válido.",
           "INVALID_OBJECT_ID",
-          "El identificador proporcionado no es válido"
+          "El ID proporcionado no es válido"
         ),
         404: errorResponse(
           "Usuario no encontrado.",

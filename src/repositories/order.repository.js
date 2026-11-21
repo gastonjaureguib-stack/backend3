@@ -1,17 +1,14 @@
-
+import { paginate } from "./paginate.js";
 import Order from "../models/order.model.js";
 
 class OrderRepository {
-  async getAll(options = {}) {
-    const { session = null } = options;
-
-    return Order.find()
+  async getAll({ filters, page, limit }) {
+    const query = Order.find(filters)
       .populate("user", "firstName lastName email role")
       .populate("products.product", "name category price")
-      .select("-__v")
-      .sort({ createdAt: -1 })
-      .session(session)
-      .lean();
+      .select("-__v");
+
+    return paginate(query, { page, limit });
   }
 
   async getById(id, options = {}) {

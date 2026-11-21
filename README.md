@@ -856,3 +856,131 @@ Suite completa: 148 passing (11s)
 Las 127 pruebas de la Entrega 6 y las 21 nuevas finalizaron con código 0. Los casos exitosos comprobaron contenido de archivos y metadatos MongoDB; los rechazos verificaron el formato centralizado y la limpieza. Las simulaciones de errores se limitaron a los repositorios durante cada test y se restauraron mediante `finally`.
 
 No se incorporó autenticación nueva, descarga de archivos, frontend ni almacenamiento en la nube. Los endpoints mantienen las limitaciones de acceso del proyecto actual.
+
+## Pre-entrega 8 — Performance, producción y Docker
+
+### Configuración y ejecución local
+
+ShipNow utiliza Node.js 24.x y npm 10 o superior. En desarrollo, instalá con
+`npm ci --include=dev`, copiá `.env.example` como `.env` y ejecutá
+`npm run dev`. Para iniciar sin recarga automática, usá `npm start`.
+Con el ejemplo local, la API escucha en `http://localhost:8080`.
+
+| Variable | Uso |
+| --- | --- |
+| `NODE_ENV` | Obligatoria. Admite `development`, `test` y `production`. |
+| `PORT` | Obligatoria. Puerto HTTP entero entre 1 y 65535. Puerto habitual de la API: 8080. |
+| `MONGODB_URI` | Obligatoria. URI de un replica set alcanzable desde la API. El servidor conecta antes de escuchar. |
+| `LOG_LEVEL` | Opcional. Admite `fatal`, `error`, `warning`, `info`, `http` y `debug`. La consola usa `info` en producción y `debug` en desarrollo y test de forma predeterminada. |
+
+Un valor obligatorio ausente o inválido impide el inicio. Fuera de test,
+las variables del proceso tienen prioridad sobre `.env`. En test,
+Mocha selecciona el ambiente antes de cargar la app. La configuración toma
+las variables de `.env.test` y restringe MongoDB a
+`mongodb://127.0.0.1:27017/shipnow_test?replicaSet=rs0`.
+
+Para ejecutar la suite, instalá las dependencias de desarrollo con
+`npm ci --include=dev`, creá `.env.test` con el ejemplo de la
+[sección de testing](#ejecutar-las-pruebas), comprobá con `db.hello()`
+que `rs0` tiene un primario escribible y ejecutá `npm test` contra
+esa base dedicada. La imagen de producción instala solo las dependencias de ejecución.
+
+### Listados paginados
+
+`GET /api/users`, `GET /api/orders`, `GET /api/deliveries` y
+`GET /api/products` admiten `page` (por defecto 1) y `limit` (por
+defecto 20, máximo 100). El orden es descendente por `createdAt` y
+`_id`. Se conserva el arreglo `payload` y se agrega
+`pagination` con `page`, `limit`, `total` y `totalPages`.
+El total se calcula después de aplicar los filtros. Una página fuera
+de rango devuelve un arreglo vacío.
+
+Usuarios filtra por `role`. Pedidos y entregas filtran por `status`.
+Productos conserva sus filtros de `category` y `status`. Los listados de
+usuarios y entregas omiten los metadatos de adjuntos. La entrega listada
+incluye un resumen del pedido. El detalle individual conserva sus datos.
+
+### Disponibilidad y rutas por entorno
+
+| Ruta | Development y test | Production |
+| --- | --- | --- |
+| API principal | Disponible | Disponible |
+| `GET /health` | Disponible | Disponible |
+| `/api/docs/` | Disponible | Disponible |
+| `/api/mocks/*`, incluido `POST /api/mocks/seed` | Disponible | 404 |
+| `GET /api/logger/test` | Disponible | 404 |
+
+`GET /health` devuelve `status`, `environment`, `uptime` en segundos
+y `timestamp` en UTC. Responde `200` con `ok` cuando Mongoose
+está conectado y `503` con `unavailable` si pierde la conexión. El
+servidor espera la primera conexión antes de abrir el puerto.
+
+En local, Swagger UI está en `http://localhost:8080/api/docs/`. Usa
+una URL de servidor relativa al origen de la interfaz y en producción
+omite las operaciones restringidas.
+
+### Construir y ejecutar con Docker
+
+Necesitás Docker Desktop con contenedores Linux y Docker Compose v2 o
+posterior. En Windows podés usar Docker Desktop con WSL 2. Ejecutá estos
+comandos desde la raíz del repositorio:
+
+```bash
+docker compose config
+docker compose up -d --build
+docker compose ps
+```
+
+Compose construye `shipnow-api:latest` con el Dockerfile del proyecto y
+levanta MongoDB 8 en un contenedor separado. El chequeo de MongoDB
+inicializa automáticamente `rs0` en el primer arranque y conserva su
+configuración cuando se vuelve a usar el volumen. La API arranca cuando
+`mongo:27017` es primario escribible y usa estas variables de Compose:
+
+```env
+PORT=8080
+NODE_ENV=production
+MONGODB_URI=mongodb://mongo:27017/shipnow?replicaSet=rs0
+LOG_LEVEL=info
+```
+
+La API se publica en `127.0.0.1:8080`. Abrí Swagger en
+`http://localhost:8080/api/docs/` y consultá la salud de la API y un listado:
+
+```bash
+curl -f http://localhost:8080/health
+curl -f "http://localhost:8080/api/products?page=1&limit=20"
+docker compose exec mongo mongosh --quiet --eval 'db.hello()'
+```
+
+En `docker compose ps`, ambos servicios deben figurar como `healthy`.
+En la salida de `db.hello()`, verificá `setName: 'rs0'`,
+`isWritablePrimary: true` y `me: 'mongo:27017'`.
+
+| Operación | Comando |
+| --- | --- |
+| Ver el estado | `docker compose ps -a` |
+| Seguir los logs de ambos servicios | `docker compose logs -f api mongo` |
+| Detener los servicios | `docker compose stop` |
+| Volver a levantarlos | `docker compose up -d` |
+| Reiniciar los servicios | `docker compose restart` |
+| Reconstruir la API tras un cambio | `docker compose up -d --build` |
+| Retirar contenedores y redes conservando los volúmenes | `docker compose down` |
+
+Los volúmenes administrados por Compose conservan los datos al detener,
+reiniciar y recrear los contenedores. Usá el mismo proyecto de Compose
+para reutilizar los volúmenes.
+
+| Volumen | Ruta | Contenido |
+| --- | --- | --- |
+| `mongo-data` | `/data/db` | Base `shipnow` y configuración de `rs0` |
+| `uploads` | `/app/uploads` | Documentos y comprobantes, con el límite de 5 MiB y las validaciones multipart existentes |
+| `logs` | `/app/logs` | Archivos rotados de errores de Winston |
+
+MongoDB solo está disponible en la red interna de Compose, sin un puerto
+publicado en Windows. El MongoDB local puede seguir usando
+`127.0.0.1:27017`. El desarrollo local sigue leyendo `.env` y las pruebas
+siguen leyendo `.env.test` con la base local `shipnow_test`. Si también
+ejecutás la API en Windows, usá otro puerto local o detenela para liberar
+el 8080. La imagen excluye los archivos `.env` reales, las pruebas,
+`node_modules/`, `logs/` y `uploads/` del anfitrión.

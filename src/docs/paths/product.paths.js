@@ -1,4 +1,4 @@
-
+import { paginationParameters, paginatedResponse, invalidListQuery } from "../pagination.js";
 const schemaRef = (name) => ({
   $ref: `#/components/schemas/${name}`,
 });
@@ -77,7 +77,7 @@ const internalError = errorResponse(
 
 const invalidObjectId = {
   code: "INVALID_OBJECT_ID",
-  message: "El identificador proporcionado no es válido",
+  message: "El ID proporcionado no es válido",
 };
 
 const validationError = {
@@ -103,10 +103,10 @@ const productPaths = {
     get: {
       tags: ["Products"],
       summary: "Listar productos",
-      description:
-        "Obtiene los productos registrados. Permite filtrar por categoría y estado.",
+      description: "Devuelve una página de productos. Permite filtrar por categoría y estado.",
       operationId: "getAllProducts",
       parameters: [
+        ...paginationParameters,
         {
           name: "category",
           in: "query",
@@ -132,14 +132,12 @@ const productPaths = {
       responses: {
         200: {
           description: "Listado de productos obtenido correctamente.",
-          ...successResponse({
-            type: "array",
-            items: schemaRef("Product"),
-          }),
+          ...paginatedResponse(schemaRef("Product")),
         },
         400: errorResponse(
-          "Filtro de estado inválido.",
+          "Parámetros de consulta o estado inválidos.",
           [
+            invalidListQuery.content["application/json"].example,
             {
               code: "INVALID_PRODUCT_STATUS",
               message: "Estado de producto inválido",
@@ -316,12 +314,12 @@ const productPaths = {
             {
               code: "PRODUCT_INSUFFICIENT_STOCK",
               message:
-                "Stock insuficiente para realizar la operación",
+                "Stock insuficiente para realizar el ajuste",
             },
             {
               code: "PRODUCT_STOCK_CONFLICT",
               message:
-                "Conflicto al actualizar el inventario",
+                "No se pudo completar el ajuste de inventario por un conflicto",
             },
           ]
         ),

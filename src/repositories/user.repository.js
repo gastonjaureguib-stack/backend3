@@ -1,4 +1,4 @@
-
+import { paginate } from "./paginate.js";
 import User from "../models/user.model.js";
 
 class UserRepository {
@@ -14,14 +14,11 @@ class UserRepository {
     return User.exists({ _id: id, "documents._id": fileId });
   }
 
-  async getAll(options = {}) {
-    const { session = null } = options;
+  async getAll({ filters, page, limit }) {
+    const query = User.find(filters)
+      .select("-password -__v -documents");
 
-    return User.find()
-      .select("-password -__v")
-      .sort({ createdAt: -1 })
-      .session(session)
-      .lean();
+    return paginate(query, { page, limit });
   }
 
   async getById(id, options = {}) {

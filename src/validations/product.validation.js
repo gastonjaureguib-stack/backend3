@@ -1,3 +1,5 @@
+import { paginationSchema } from "./pagination.validation.js";
+import { PRODUCT_STATUS } from "../constants/index.js";
 
 import { z } from "zod";
 
@@ -63,3 +65,8 @@ export const adjustProductStockSchema = z
       ),
   })
   .strict();
+
+export const productListSchema = paginationSchema.extend({
+  category: z.string().optional(),
+  status: z.string().optional(),
+});

@@ -35,6 +35,9 @@ const deliverySchema = new mongoose.Schema(
   }
 );
 
+deliverySchema.index({ createdAt: -1, _id: -1 });
+deliverySchema.index({ status: 1, createdAt: -1, _id: -1 });
+
 const Delivery = mongoose.model("Delivery", deliverySchema);
 
 export default Delivery;

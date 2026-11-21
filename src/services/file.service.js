@@ -52,7 +52,7 @@ export const persistFile = async ({
           entityType,
           entityId,
           fileId: String(metadata._id),
-          errorMessage: verificationError.message,
+          errorName: verificationError.name,
         });
       }
     }

@@ -5,13 +5,12 @@ import { RESPONSE_STATUS } from "../constants/index.js";
 class ProductController {
   async getAll(req, res, next) {
     try {
-      const products = await productService.getAllProducts(
-        req.query
-      );
+      const { payload, pagination } = await productService.getAllProducts(req.query);
 
       return res.status(200).json({
         status: RESPONSE_STATUS.SUCCESS,
-        payload: products,
+        payload,
+        pagination,
       });
     } catch (error) {
       return next(error);

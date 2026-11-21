@@ -13,6 +13,13 @@ const reference = (name) => ({
   $ref: `#/components/schemas/${name}`,
 });
 
+const nullableReference = (name) => ({
+  anyOf: [
+    reference(name),
+    { type: "object", nullable: true, enum: [null] },
+  ],
+});
+
 const objectId = {
   type: "string",
   pattern: "^[a-fA-F0-9]{24}$",
@@ -122,6 +129,18 @@ const schemas = {
         enum: Object.values(USER_ROLES),
         example: USER_ROLES.USER,
       },
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    },
+  },
+
+  UserListItem: {
+    type: "object",
+    required: ["_id", "firstName", "lastName", "email", "role"],
+    properties: {
+      _id: reference("ObjectId"),
+      ...userProperties,
+      role: { type: "string", enum: Object.values(USER_ROLES) },
       createdAt: timestamp,
       updatedAt: timestamp,
     },
@@ -291,10 +310,7 @@ const schemas = {
     type: "object",
     required: ["product", "quantity"],
     properties: {
-      product: {
-        allOf: [reference("ProductSummary")],
-        nullable: true,
-      },
+      product: nullableReference("ProductSummary"),
       quantity: {
         type: "integer",
         minimum: 1,
@@ -352,10 +368,7 @@ const schemas = {
     ],
     properties: {
       _id: reference("ObjectId"),
-      user: {
-        allOf: [reference("UserSummary")],
-        nullable: true,
-      },
+      user: nullableReference("UserSummary"),
       products: {
         type: "array",
         minItems: 1,
@@ -445,6 +458,29 @@ const schemas = {
     },
   },
 
+  DeliveryListItem: {
+    type: "object",
+    required: ["_id", "order", "status", "deliveryAddress"],
+    properties: {
+      _id: reference("ObjectId"),
+      order: {
+        type: "object",
+        nullable: true,
+        properties: {
+          _id: reference("ObjectId"),
+          status: { type: "string", enum: Object.values(ORDER_STATUS) },
+          priority: { type: "string", enum: Object.values(ORDER_PRIORITY) },
+          total: { type: "number", minimum: 0 },
+        },
+      },
+      driver: nullableReference("UserSummary"),
+      status: { type: "string", enum: Object.values(DELIVERY_STATUS) },
+      deliveryAddress,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    },
+  },
+
   DeliveryPopulated: {
     type: "object",
     required: [
@@ -456,14 +492,8 @@ const schemas = {
     properties: {
       receipts: { type: "array", items: reference("FileMetadata") },
       _id: reference("ObjectId"),
-      order: {
-        allOf: [reference("Order")],
-        nullable: true,
-      },
-      driver: {
-        allOf: [reference("UserSummary")],
-        nullable: true,
-      },
+      order: nullableReference("Order"),
+      driver: nullableReference("UserSummary"),
       status: {
         type: "string",
         enum: Object.values(DELIVERY_STATUS),
@@ -520,6 +550,7 @@ const schemas = {
       },
       message: {
         type: "string",
+        description: "En errores de validación, el texto puede variar según el dato rechazado.",
         example: "Producto no encontrado",
       },
     },

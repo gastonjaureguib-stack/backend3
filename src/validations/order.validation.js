@@ -1,4 +1,4 @@
-
+import { paginationSchema } from "./pagination.validation.js";
 import { z } from "zod";
 import { ORDER_PRIORITY, ORDER_STATUS } from "../constants/index.js";
 
@@ -56,3 +56,7 @@ export const updateOrderSchema = z
   .refine((data) => Object.keys(data).length > 0, {
     message: "Debes enviar al menos un campo para actualizar",
   });
+
+export const orderListSchema = paginationSchema.extend({
+  status: z.enum(Object.values(ORDER_STATUS)).optional(),
+});

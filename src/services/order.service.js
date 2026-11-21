@@ -1,4 +1,5 @@
-
+import { parseListQuery } from "../validations/pagination.validation.js";
+import { orderListSchema } from "../validations/order.validation.js";
 import mongoose from "mongoose";
 
 import orderRepository from "../repositories/order.repository.js";
@@ -26,8 +27,8 @@ const ALLOWED_TRANSITIONS = Object.freeze({
 });
 
 class OrderService {
-  async getAllOrders() {
-    return orderRepository.getAll();
+  async getAllOrders(query) {
+    return orderRepository.getAll(parseListQuery(orderListSchema, query));
   }
 
   async getOrderById(id) {

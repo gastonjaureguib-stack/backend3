@@ -1,4 +1,4 @@
-
+import { paginationSchema } from "./pagination.validation.js";
 import { z } from "zod";
 
 export const receiptUploadSchema = z.object({}).strict();
@@ -47,3 +47,7 @@ export const updateDeliverySchema = z
       message: "Debe proporcionar al menos un campo para actualizar.",
     }
   );
+
+export const deliveryListSchema = paginationSchema.extend({
+  status: z.enum(Object.values(DELIVERY_STATUS)).optional(),
+});

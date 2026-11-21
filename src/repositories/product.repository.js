@@ -1,16 +1,13 @@
-
+import { paginate } from "./paginate.js";
 import Product from "../models/product.model.js";
 import { PRODUCT_STATUS } from "../constants/index.js";
 
 class ProductRepository {
-  async getAll(filters = {}, options = {}) {
-    const { session = null } = options;
+  async getAll({ filters, page, limit }) {
+    const query = Product.find(filters)
+      .select("-__v");
 
-    return Product.find(filters)
-      .select("-__v")
-      .sort({ createdAt: -1 })
-      .session(session)
-      .lean();
+    return paginate(query, { page, limit });
   }
 
   async getById(id, options = {}) {

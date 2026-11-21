@@ -1,0 +1,70 @@
+services:
+  api:
+    image: shipnow-api:latest
+    build: .
+    init: true
+    restart: unless-stopped
+    environment:
+      PORT: "8080"
+      NODE_ENV: production
+      MONGODB_URI: mongodb://mongo:27017/shipnow?replicaSet=rs0
+      LOG_LEVEL: info
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks:
+      - frontend
+      - database
+    volumes:
+      - uploads:/app/uploads
+      - logs:/app/logs
+    depends_on:
+      mongo:
+        condition: service_healthy
+        restart: true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(response => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  mongo:
+    image: mongo:8
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    restart: unless-stopped
+    networks:
+      - database
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - "mongodb://127.0.0.1:27017/admin?directConnection=true&serverSelectionTimeoutMS=2000"
+        - --quiet
+        - --eval
+        - |
+          try {
+            rs.status();
+          } catch (error) {
+            if (error.codeName !== "NotYetInitialized") throw error;
+            rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "mongo:27017" }] });
+          }
+          const state = db.hello();
+          if (state.setName === "rs0" && state.isWritablePrimary && state.me === "mongo:27017") quit(0);
+          printjson(state);
+          quit(1);
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+networks:
+  frontend:
+  database:
+    internal: true
+
+volumes:
+  mongo-data:
+  uploads:
+  logs:

@@ -5,9 +5,8 @@ uploads/
 
 # Variables de entorno
 .env
-.env.test
-.env.local
-.env.production
+.env.*
+!.env.example
 
 # Archivos de logs
 logs/

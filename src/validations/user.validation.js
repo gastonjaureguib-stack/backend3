@@ -1,3 +1,5 @@
+import { paginationSchema } from "./pagination.validation.js";
+import { USER_ROLES } from "../constants/index.js";
 import { z } from "zod";
 import { DOCUMENT_TYPES } from "../constants/index.js";
 
@@ -38,3 +40,7 @@ export const updateUserSchema = createUserSchema
       message: "Debes enviar al menos un campo para actualizar",
     }
   );
+
+export const userListSchema = paginationSchema.extend({
+  role: z.enum(Object.values(USER_ROLES)).optional(),
+});

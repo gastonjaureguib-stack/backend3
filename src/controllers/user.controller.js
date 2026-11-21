@@ -27,11 +27,12 @@ class UserController {
 
   async getAll(req, res, next) {
     try {
-      const users = await userService.getAllUsers();
+      const { payload, pagination } = await userService.getAllUsers(req.query);
 
       res.status(200).json({
         status: "success",
-        payload: users,
+        payload,
+        pagination,
       });
     } catch (error) {
       next(error);

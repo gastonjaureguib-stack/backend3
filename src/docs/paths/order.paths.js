@@ -1,4 +1,4 @@
-
+import { paginationParameters, paginatedResponse, invalidListQuery } from "../pagination.js";
 import {
   ORDER_STATUS,
   ORDER_PRIORITY,
@@ -71,7 +71,7 @@ const errorResponse = (description, errors) => ({
 const errors = {
   invalidObjectId: {
     code: "INVALID_OBJECT_ID",
-    message: "El identificador proporcionado no es válido",
+    message: "El ID proporcionado no es válido",
   },
 
   validation: {
@@ -86,32 +86,32 @@ const errors = {
 
   insufficientStock: {
     code: "ORDER_INSUFFICIENT_STOCK",
-    message: "Stock insuficiente para crear el pedido",
+    message: "Stock insuficiente para completar el pedido",
   },
 
   invalidTransition: {
     code: "ORDER_INVALID_STATUS_TRANSITION",
-    message: "Transición de estado del pedido no permitida",
+    message: "La transición de estado del pedido no está permitida",
   },
 
   alreadyCancelled: {
     code: "ORDER_ALREADY_CANCELLED",
-    message: "El pedido ya está cancelado",
+    message: "El pedido ya se encuentra cancelado",
   },
 
   cannotCancel: {
     code: "ORDER_CANNOT_BE_CANCELLED",
-    message: "El pedido no puede cancelarse",
+    message: "El pedido no puede cancelarse en su estado actual",
   },
 
   cannotDelete: {
     code: "ORDER_CANNOT_BE_DELETED",
-    message: "El pedido no puede eliminarse",
+    message: "El pedido no puede eliminarse porque debe conservarse su historial",
   },
 
   deliveryConflict: {
     code: "ORDER_DELIVERY_CONFLICT",
-    message: "El pedido tiene un conflicto con su entrega",
+    message: "La operación del pedido entra en conflicto con su entrega",
   },
 
   internal: {
@@ -139,19 +139,20 @@ const orderPaths = {
     get: {
       tags: ["Orders"],
       summary: "Listar pedidos",
-      description:
-        "Obtiene los pedidos registrados, incluyendo sus relaciones pobladas según la implementación del repositorio.",
+      description: "Devuelve una página de pedidos con las referencias a usuarios y productos.",
       operationId: "getAllOrders",
+      parameters: [
+        ...paginationParameters,
+        { name: "status", in: "query", schema: { type: "string", enum: Object.values(ORDER_STATUS) } },
+      ],
 
       responses: {
         200: {
           description: "Pedidos obtenidos correctamente.",
-          ...successResponse({
-            type: "array",
-            items: schemaRef("OrderPopulated"),
-          }),
+          ...paginatedResponse(schemaRef("OrderPopulated")),
         },
 
+        400: invalidListQuery,
         500: internalError,
       },
     },

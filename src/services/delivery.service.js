@@ -1,4 +1,5 @@
-
+import { parseListQuery } from "../validations/pagination.validation.js";
+import { deliveryListSchema } from "../validations/delivery.validation.js";
 import mongoose from "mongoose";
 
 import deliveryRepository from "../repositories/delivery.repository.js";
@@ -81,8 +82,8 @@ class DeliveryService {
     return driver;
   }
 
-  async getAllDeliveries() {
-    return deliveryRepository.getAll();
+  async getAllDeliveries(query) {
+    return deliveryRepository.getAll(parseListQuery(deliveryListSchema, query));
   }
 
   async getDeliveryById(id) {

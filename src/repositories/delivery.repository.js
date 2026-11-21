@@ -1,4 +1,4 @@
-
+import { paginate } from "./paginate.js";
 import Delivery from "../models/delivery.model.js";
 import { DELIVERY_STATUS } from "../constants/index.js";
 
@@ -15,16 +15,13 @@ class DeliveryRepository {
     return Delivery.exists({ _id: id, "receipts._id": fileId });
   }
 
-  async getAll(options = {}) {
-    const { session = null } = options;
-
-    return Delivery.find()
-      .populate("order")
+  async getAll({ filters, page, limit }) {
+    const query = Delivery.find(filters)
+      .populate("order", "status priority total")
       .populate("driver", "firstName lastName email role")
-      .select("-__v")
-      .sort({ createdAt: -1 })
-      .session(session)
-      .lean();
+      .select("-__v -receipts");
+
+    return paginate(query, { page, limit });
   }
 
   async getById(id, options = {}) {

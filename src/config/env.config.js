@@ -1,5 +1,6 @@
 
 import dotenv from "dotenv";
+import mongoose from "mongoose";
 
 const isTestEnvironment = process.env.NODE_ENV === "test";
 
@@ -32,6 +33,21 @@ for (const envVar of requiredEnvVars) {
       `Falta la variable de entorno requerida: ${envVar}`
     );
   }
+}
+
+const nodeEnv = process.env.NODE_ENV;
+if (!["development", "test", "production"].includes(nodeEnv)) {
+  throw new Error("NODE_ENV debe ser development, test o production");
+}
+
+if (nodeEnv === "test" && !isTestEnvironment) {
+  throw new Error("NODE_ENV=test debe establecerse antes de cargar .env.test");
+}
+
+const rawLogLevel = isTestEnvironment ? envResult.parsed.LOG_LEVEL : process.env.LOG_LEVEL;
+const logLevel = rawLogLevel ?? (nodeEnv === "production" ? "info" : "debug");
+if (!["fatal", "error", "warning", "info", "http", "debug"].includes(logLevel)) {
+  throw new Error("LOG_LEVEL debe ser fatal, error, warning, info, http o debug");
 }
 
 const port = Number(process.env.PORT);
@@ -85,10 +101,17 @@ if (isTestEnvironment) {
   }
 }
 
+try {
+  new mongoose.mongo.MongoClient(process.env.MONGODB_URI);
+} catch {
+  throw new Error("MONGODB_URI no es una URI de MongoDB válida");
+}
+
 const config = Object.freeze({
   port,
   mongodbUri: process.env.MONGODB_URI,
-  nodeEnv: process.env.NODE_ENV,
+  nodeEnv,
+  logLevel,
 });
 
 export default config;

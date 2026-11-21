@@ -55,10 +55,8 @@ const consoleFormat = combine(
   logFormat
 );
 
-const isProduction = config.nodeEnv === "production";
-
 const consoleTransport = new winston.transports.Console({
-  level: isProduction ? "info" : "debug",
+  level: config.logLevel,
   format: consoleFormat,
 });
 
@@ -75,7 +73,7 @@ const errorFileTransport = new DailyRotateFile({
 
 const logger = winston.createLogger({
   levels,
-  level: isProduction ? "info" : "debug",
+  level: config.logLevel,
   transports: [
     consoleTransport,
     errorFileTransport,

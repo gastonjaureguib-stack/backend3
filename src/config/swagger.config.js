@@ -9,6 +9,9 @@ import orderPaths from "../docs/paths/order.paths.js";
 import deliveryPaths from "../docs/paths/delivery.paths.js";
 import mockPaths from "../docs/paths/mock.paths.js";
 import loggerPaths from "../docs/paths/logger.paths.js";
+import healthPaths from "../docs/paths/health.paths.js";
+
+const internalEndpointsEnabled = config.nodeEnv !== "production";
 
 const swaggerConfig = {
   openapi: "3.0.3",
@@ -24,8 +27,7 @@ const swaggerConfig = {
       inventarios, pedidos y entregas.
 
       Incluye operaciones de gestión, control de stock,
-      seguimiento de estados, generación de datos simulados
-      y herramientas de diagnóstico.
+      seguimiento de estados y consulta de disponibilidad.
 
       Tecnologías principales:
       - Node.js
@@ -43,8 +45,7 @@ const swaggerConfig = {
 
   servers: [
     {
-      url: `http://localhost:${config.port}`,
-      description: "Servidor local de desarrollo",
+      url: "/",
     },
   ],
 
@@ -65,14 +66,16 @@ const swaggerConfig = {
       name: "Deliveries",
       description: "Gestión y seguimiento de entregas",
     },
-    {
-      name: "Mocks",
-      description: "Generación y persistencia de datos simulados",
-    },
-    {
-      name: "Logger",
-      description: "Herramientas de diagnóstico y logging",
-    },
+    ...(internalEndpointsEnabled ? [
+      {
+        name: "Mocks",
+        description: "Generación y persistencia de datos simulados",
+      },
+      {
+        name: "Logger",
+        description: "Herramientas de diagnóstico y logging",
+      },
+    ] : []),
   ],
 
   paths: {
@@ -80,8 +83,8 @@ const swaggerConfig = {
     ...productPaths,
     ...orderPaths,
     ...deliveryPaths,
-    ...mockPaths,
-    ...loggerPaths,
+    ...healthPaths,
+    ...(internalEndpointsEnabled ? { ...mockPaths, ...loggerPaths } : {}),
   },
 
   components: {

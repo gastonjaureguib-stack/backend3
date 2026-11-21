@@ -24,7 +24,8 @@ export const discardFiles = async (paths) => {
       if (error.code !== "ENOENT") {
         logger.error("No se pudo limpiar un archivo de carga", {
           filename: basename(path),
-          errorMessage: error.message,
+          errorName: error.name,
+          errorCode: error.code,
         });
       }
     }

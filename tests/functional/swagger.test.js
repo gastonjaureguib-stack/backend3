@@ -41,6 +41,15 @@ describe("Swagger - Pruebas funcionales", () => {
 
     expect(specification).to.deep.equal(swaggerConfig);
     expect(specification.openapi).to.equal("3.0.3");
+    expect(specification.servers).to.deep.equal([{ url: "/" }]);
+    expect(specification.paths["/health"].get.responses).to.have.keys("200", "503");
+    for (const resource of ["users", "products", "orders", "deliveries"]) {
+      const list = specification.paths["/api/" + resource].get;
+      expect(list.parameters.map(({ name }) => name)).to.include.members(["page", "limit"]);
+      expect(list.responses[200].content["application/json"].schema.required)
+        .to.include("pagination");
+      expect(list.responses[400]).to.exist;
+    }
     expect(specification.info.title).to.equal("ShipNow API");
     expect(specification.tags.map((tag) => tag.name)).to.have.members([
       "Users", "Products", "Orders", "Deliveries", "Mocks", "Logger",

@@ -27,12 +27,12 @@ class DeliveryController {
 
   async getAll(req, res, next) {
     try {
-      const deliveries =
-        await deliveryService.getAllDeliveries();
+      const { payload, pagination } = await deliveryService.getAllDeliveries(req.query);
 
       return res.status(200).json({
         status: RESPONSE_STATUS.SUCCESS,
-        payload: deliveries,
+        payload,
+        pagination,
       });
     } catch (error) {
       return next(error);

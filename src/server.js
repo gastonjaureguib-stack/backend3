@@ -31,7 +31,7 @@ const startServer = async () => {
     });
   } catch (error) {
     logger.fatal(
-      `Error crítico al conectar con MongoDB: ${error.message}`
+      `Error crítico al conectar con MongoDB (${error.name})`
     );
 
     process.exitCode = 1;

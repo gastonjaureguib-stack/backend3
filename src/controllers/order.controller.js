@@ -5,11 +5,12 @@ import { RESPONSE_STATUS } from "../constants/index.js";
 class OrderController {
   async getAll(req, res, next) {
     try {
-      const orders = await orderService.getAllOrders();
+      const { payload, pagination } = await orderService.getAllOrders(req.query);
 
       return res.status(200).json({
         status: RESPONSE_STATUS.SUCCESS,
-        payload: orders,
+        payload,
+        pagination,
       });
     } catch (error) {
       return next(error);

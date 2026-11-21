@@ -1,4 +1,5 @@
-
+import { parseListQuery } from "../validations/pagination.validation.js";
+import { productListSchema } from "../validations/product.validation.js";
 import mongoose from "mongoose";
 
 import productRepository from "../repositories/product.repository.js";
@@ -16,25 +17,21 @@ const PRODUCT_FIELDS = [
 
 class ProductService {
   async getAllProducts(query = {}) {
+    const { page, limit, filters: { category, status } } = parseListQuery(productListSchema, query);
     const filters = {};
 
-    if (query.category) {
-      filters.category = query.category;
+    if (category) {
+      filters.category = category;
     }
 
-    if (query.status) {
-      const validStatuses = Object.values(
-        PRODUCT_STATUS
-      );
-
-      if (!validStatuses.includes(query.status)) {
+    if (status) {
+      if (!Object.values(PRODUCT_STATUS).includes(status)) {
         throw new AppError("INVALID_PRODUCT_STATUS");
       }
-
-      filters.status = query.status;
+      filters.status = status;
     }
 
-    return productRepository.getAll(filters);
+    return productRepository.getAll({ page, limit, filters });
   }
 
   async getProductById(id) {

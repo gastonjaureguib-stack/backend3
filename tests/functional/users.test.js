@@ -129,6 +129,71 @@ describe("Users - Pruebas funcionales", () => {
     });
   });
 
+
+  describe("Paginación de listados", () => {
+    it("debe paginar por rol y desempatar por _id cuando createdAt coincide", async () => {
+      const driverRole = "driver";
+      const ids = Array.from({ length: 3 }, () => new mongoose.Types.ObjectId());
+      const createdAt = new Date("2100-01-01T00:00:00.000Z");
+      const countBefore = await User.countDocuments({ role: driverRole });
+
+      try {
+        await User.insertMany(ids.map((_id, index) => ({
+          _id,
+          firstName: "Prueba",
+          lastName: "Paginación",
+          email: `pagination-${_id}@example.com`,
+          password: "hash-fixture",
+          role: index === 2 ? "user" : driverRole,
+          createdAt,
+        })));
+
+        const client = request(app);
+        const first = await client.get("/api/users").query({ role: driverRole, limit: 1 });
+        const second = await client.get("/api/users").query({ role: driverRole, page: 2, limit: 1 });
+
+        expect(first.status).to.equal(200);
+        expect(second.status).to.equal(200);
+        expect(first.body.pagination).to.deep.equal({
+          page: 1, limit: 1, total: countBefore + 2, totalPages: countBefore + 2,
+        });
+        expect(second.body.pagination.page).to.equal(2);
+        expect(first.body.payload.map(({ _id }) => _id)).to.deep.equal([String(ids[1])]);
+        expect(second.body.payload.map(({ _id }) => _id)).to.deep.equal([String(ids[0])]);
+        expect(first.body.payload[0]).to.not.have.property("password");
+        expect(first.body.payload[0]).to.not.have.property("documents");
+
+        const defaults = await client.get("/api/users");
+        expect(defaults.body.pagination).to.include({ page: 1, limit: 20 });
+        expect(defaults.body.payload.length).to.be.at.most(20);
+
+        const empty = await client.get("/api/users").query({ role: driverRole, page: countBefore + 3, limit: 1 });
+        expect(empty.body.payload).to.deep.equal([]);
+        expect(empty.body.pagination.total).to.equal(countBefore + 2);
+      } finally {
+        await User.deleteMany({ _id: { $in: ids } });
+      }
+    });
+
+    it("debe rechazar límites, páginas y filtros inválidos", async () => {
+      const paths = [
+        "/api/users?limit=101",
+        "/api/users?role=invalid",
+        "/api/orders?page=0",
+        "/api/orders?status=invalid",
+        "/api/deliveries?page=1.5",
+        "/api/deliveries?status=invalid",
+        "/api/products?limit=2&limit=3",
+      ];
+
+      for (const path of paths) {
+        const response = await request(app).get(path);
+        expect(response.status, path).to.equal(400);
+        expect(response.body.code).to.equal("VALIDATION_ERROR");
+      }
+    });
+  });
+
   describe("GET /api/users/:id", () => {
     it("debe obtener un usuario existente", async () => {
       const user = await createStoredUser();

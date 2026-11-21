@@ -37,7 +37,7 @@ describe("Logger - Pruebas funcionales", () => {
     });
   });
 
-  it("debe devolver ROUTE_NOT_FOUND en production sin conectar MongoDB", async () => {
+  it("debe restringir Logger y Mocks y mantener Swagger y health en production", async () => {
     const directory = await mkdtemp(join(tmpdir(), "shipnow-logger-"));
     const helper = fileURLToPath(
       new URL("../setup/logger-production.js", import.meta.url)
@@ -73,6 +73,18 @@ describe("Logger - Pruebas funcionales", () => {
         code: "ROUTE_NOT_FOUND",
         message: "Ruta no encontrada",
       });
+      expect(result.restricted).to.deep.equal(
+        Array.from({ length: 6 }, () => ({ status: 404, code: "ROUTE_NOT_FOUND" }))
+      );
+      expect(result.docsStatus).to.equal(200);
+      expect(result.specificationStatus).to.equal(200);
+      expect(result.hasRelativeServer).to.equal(true);
+      expect(result.hasHealthPath).to.equal(true);
+      expect(result.hasInternalPaths).to.equal(false);
+      expect(result.healthStatus).to.equal(503);
+      expect(result.health).to.have.all.keys("status", "environment", "uptime", "timestamp");
+      expect(result.health.status).to.equal("unavailable");
+      expect(result.health.environment).to.equal("production");
       expect(config.nodeEnv).to.equal("test");
       expect(process.env.NODE_ENV).to.equal("test");
     } finally {

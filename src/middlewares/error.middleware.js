@@ -36,7 +36,7 @@ const errorHandler = (error, req, res, next) => {
 
   const errorContext = {
     method: req.method,
-    path: req.originalUrl,
+    path: req.path,
     statusCode,
     code,
   };
@@ -51,9 +51,8 @@ const errorHandler = (error, req, res, next) => {
       `${code}: ${message}`,
       {
         ...errorContext,
-        errorMessage: error.message,
-        cause: error.cause?.message,
-        stack: error.stack,
+        errorName: error.name,
+        causeName: error.cause?.name,
       }
     );
   }

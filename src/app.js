@@ -15,10 +15,12 @@ import errorHandler from "./middlewares/error.middleware.js";
 
 import logger from "./config/logger.config.js";
 import config from "./config/env.config.js";
+import { getHealth } from "./controllers/health.controller.js";
 
 const app = express();
 
 app.use(express.json());
+app.get("/health", getHealth);
 
 app.use(
   "/api/docs",
@@ -33,12 +35,13 @@ app.use("/api/products", productRouter);
 app.use("/api/users", userRouter);
 app.use("/api/orders", orderRouter);
 app.use("/api/deliveries", deliveryRouter);
-app.use("/api/mocks", mockRouter);
 
 if (
   config.nodeEnv === "development" ||
   config.nodeEnv === "test"
 ) {
+  app.use("/api/mocks", mockRouter);
+
   app.get("/api/logger/test", (req, res) => {
     logger.debug("Prueba del nivel DEBUG");
     logger.http("Prueba del nivel HTTP");

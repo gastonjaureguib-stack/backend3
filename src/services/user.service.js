@@ -1,4 +1,5 @@
-
+import { parseListQuery } from "../validations/pagination.validation.js";
+import { userListSchema } from "../validations/user.validation.js";
 import bcrypt from "bcrypt";
 
 import userRepository from "../repositories/user.repository.js";
@@ -19,8 +20,8 @@ class UserService {
     });
   }
 
-  async getAllUsers() {
-    return userRepository.getAll();
+  async getAllUsers(query) {
+    return userRepository.getAll(parseListQuery(userListSchema, query));
   }
 
   async getUserById(id) {
