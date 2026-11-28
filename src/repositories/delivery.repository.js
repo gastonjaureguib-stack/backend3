@@ -1,18 +1,26 @@
 import { paginate } from "./paginate.js";
 import Delivery from "../models/delivery.model.js";
-import { DELIVERY_STATUS } from "../constants/index.js";
+import { DELIVERY_STATUS, MAX_ENTITY_FILES } from "../constants/index.js";
 
 class DeliveryRepository {
   async addReceipt(id, metadata) {
     return Delivery.findOneAndUpdate(
-      { _id: id, status: DELIVERY_STATUS.DELIVERED },
+      { _id: id, status: DELIVERY_STATUS.DELIVERED, ["receipts." + (MAX_ENTITY_FILES - 1)]: { $exists: false } },
       { $push: { receipts: metadata } },
       { returnDocument: "after", runValidators: true }
-    ).select("-__v");
+    ).select("_id");
   }
 
   async hasReceipt(id, fileId) {
     return Delivery.exists({ _id: id, "receipts._id": fileId });
+  }
+
+  async existsByDriverId(driver, session) {
+    return Delivery.exists({ driver }).session(session);
+  }
+
+  async getReceiptTarget(id) {
+    return Delivery.findById(id).select({ status: 1, receipts: { $slice: MAX_ENTITY_FILES } }).lean();
   }
 
   async getAll({ filters, page, limit }) {
@@ -35,13 +43,21 @@ class DeliveryRepository {
       .lean();
   }
 
+  async getStatusByOrderId(order, session) {
+    return Delivery.findOne({ order }).select("status").session(session).lean();
+  }
+
+  async existsByOrderId(order, session) {
+    return Delivery.exists({ order }).session(session);
+  }
+
   async getByOrderId(orderId, options = {}) {
     const { session = null } = options;
 
     return Delivery.findOne({ order: orderId })
-      .populate("order")
+      .populate("order", "status priority total")
       .populate("driver", "firstName lastName email role")
-      .select("-__v")
+      .select("-__v -receipts")
       .session(session)
       .lean();
   }
@@ -70,20 +86,6 @@ class DeliveryRepository {
     );
   }
 
-  async update(id, deliveryData, options = {}) {
-    const { session = null } = options;
-
-    return Delivery.findByIdAndUpdate(
-      id,
-      deliveryData,
-      {
-        returnDocument: "after",
-        runValidators: true,
-        session,
-      }
-    ).select("-__v");
-  }
-
   async updateIfStatus(
     id,
     expectedStatus,
@@ -108,14 +110,6 @@ class DeliveryRepository {
     ).select("-__v");
   }
 
-  async delete(id, options = {}) {
-    const { session = null } = options;
-
-    return Delivery.findByIdAndDelete(
-      id,
-      { session }
-    );
-  }
 }
 
 const deliveryRepository = new DeliveryRepository();

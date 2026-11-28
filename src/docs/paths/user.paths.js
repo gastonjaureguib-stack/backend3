@@ -107,7 +107,7 @@ const userPaths = {
         201: {
           description: "Usuario creado correctamente.",
           ...successResponse(
-            schemaRef("User"),
+            schemaRef("CreatedUser"),
             "Usuario creado correctamente"
           ),
         },
@@ -228,6 +228,7 @@ const userPaths = {
           "USER_NOT_FOUND",
           "Usuario no encontrado"
         ),
+        409: errorResponse("El usuario está referenciado.", "USER_IN_USE", "El usuario tiene pedidos o entregas asociados"),
         500: errorResponse(
           "Error interno del servidor.",
           "INTERNAL_SERVER_ERROR",

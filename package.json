@@ -7,7 +7,9 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "mocha"
+    "test": "mocha",
+    "demo:driver": "node src/scripts/demo-driver.js",
+    "uploads:reconcile": "node src/scripts/reconcile-uploads.js"
   },
   "keywords": [],
   "author": "Gastón Jaureguiberry",
@@ -17,11 +19,10 @@
     "bcrypt": "^6.0.0",
     "dotenv": "^18.0.4",
     "express": "^5.2.1",
-    "mongoose": "^9.10.3",
+    "mongoose": "^9.12.2",
     "multer": "^2.5.0",
     "swagger-ui-express": "^5.0.1",
     "winston": "^3.19.0",
-    "winston-daily-rotate-file": "^5.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

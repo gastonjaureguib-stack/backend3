@@ -6,12 +6,13 @@ const validateObjectId = (paramName = "id") => {
   return (req, res, next) => {
     const value = req.params[paramName];
 
-    if (!mongoose.isValidObjectId(value)) {
+    if (!mongoose.isObjectIdOrHexString(value)) {
       return next(
         new AppError("INVALID_OBJECT_ID")
       );
     }
 
+    req.params[paramName] = value.toLowerCase();
     next();
   };
 };

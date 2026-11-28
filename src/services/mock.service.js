@@ -1,5 +1,7 @@
 
 import bcrypt from "bcrypt";
+import mongoose from "mongoose";
+import { DELIVERY_STATUS, MAX_MOCK_QUANTITY, ORDER_STATUS, PRODUCT_STATUS } from "../constants/index.js";
 
 import {
   generateMockUsers,
@@ -41,11 +43,12 @@ const parseQuantity = (quantity, defaultValue = 10) => {
     throw new AppError("INVALID_MOCK_QUANTITY");
   }
 
-  const parsedQuantity = Number(quantity);
+  const valid = typeof quantity === "string" && /^\d+$/.test(quantity);
+  const parsedQuantity = valid ? Number(quantity) : NaN;
 
   if (
     !Number.isSafeInteger(parsedQuantity) ||
-    parsedQuantity <= 0
+    parsedQuantity <= 0 || parsedQuantity > MAX_MOCK_QUANTITY
   ) {
     logger.warning("Cantidad inválida solicitada para mocks");
 
@@ -56,13 +59,18 @@ const parseQuantity = (quantity, defaultValue = 10) => {
 };
 
 const hashPasswords = async (users) => {
-  return Promise.all(
-    users.map(async (user) => ({
+  const hashed = [];
+  for (let offset = 0; offset < users.length; offset += 4) {
+    const batch = users.slice(offset, offset + 4);
+    hashed.push(...await Promise.all(batch.map(async (user) => ({
       ...user,
       password: await bcrypt.hash(user.password, 10),
-    }))
-  );
+    }))));
+  }
+  return hashed;
 };
+
+const publicUsers = (users) => users.map(({ password, ...user }) => user);
 
 export const getMockUsers = (quantity) => {
   const qty = parseQuantity(quantity);
@@ -73,7 +81,7 @@ export const getMockUsers = (quantity) => {
 
   logger.info(`${users.length} usuarios simulados generados`);
 
-  return users;
+  return publicUsers(users);
 };
 
 export const getMockDrivers = (quantity) => {
@@ -85,7 +93,7 @@ export const getMockDrivers = (quantity) => {
 
   logger.info(`${drivers.length} repartidores simulados generados`);
 
-  return drivers;
+  return publicUsers(drivers);
 };
 
 export const getMockProducts = (quantity) => {
@@ -148,95 +156,49 @@ export const getMockDeliveries = (quantity) => {
 
 export const seedMockData = async (quantity) => {
   const qty = parseQuantity(quantity);
-
-  logger.info(`Iniciando seed de ShipNow con cantidad ${qty}`);
+  const users = await hashPasswords(generateMockUsers(qty));
+  const drivers = await hashPasswords(generateMockDrivers(qty));
 
   try {
-    logger.debug("Generando usuarios y repartidores");
+    const result = await mongoose.connection.transaction(async (session) => {
+      const options = { session };
+      const createdUsers = await userRepository.createMany(users, options);
+      const createdDrivers = await userRepository.createMany(drivers, options);
+      const products = generateMockProducts(qty).map((product) => ({
+        ...product,
+        stock: Math.max(1, product.stock),
+        status: PRODUCT_STATUS.AVAILABLE,
+      }));
+      const createdProducts = await productRepository.createMany(products, options);
+      const orders = [];
+      for (const [index, product] of createdProducts.entries()) {
+        const reserved = await productRepository.reserveStock(product._id, 1, options);
+        if (!reserved) throw new AppError("MOCK_SEED_FAILED");
+        orders.push({
+          ...generateMockOrders(1, [createdUsers[index]], [product])[0],
+          products: [{ product: product._id, quantity: 1, unitPrice: product.price }],
+          total: product.price,
+          status: ORDER_STATUS.PROCESSING,
+        });
+      }
+      const createdOrders = await orderRepository.createMany(orders, options);
+      const deliveries = generateMockDeliveries(qty, createdOrders, createdDrivers)
+        .map((delivery) => ({ ...delivery, status: DELIVERY_STATUS.PENDING }));
+      const createdDeliveries = await deliveryRepository.createMany(deliveries, options);
 
-    const mockUsers = generateMockUsers(qty);
-    const mockDrivers = generateMockDrivers(qty);
-
-    const usersWithHashedPasswords =
-      await hashPasswords(mockUsers);
-
-    const driversWithHashedPasswords =
-      await hashPasswords(mockDrivers);
-
-    logger.debug("Contraseñas procesadas correctamente");
-
-    const createdUsers = await userRepository.createMany(
-      usersWithHashedPasswords
-    );
-
-    const createdDrivers = await userRepository.createMany(
-      driversWithHashedPasswords
-    );
-
-    logger.debug(
-      `${createdUsers.length} usuarios y ${createdDrivers.length} repartidores persistidos`
-    );
-
-    const mockProducts = generateMockProducts(qty);
-
-    const createdProducts = await productRepository.createMany(
-      mockProducts
-    );
-
-    logger.debug(
-      `${createdProducts.length} productos persistidos`
-    );
-
-    const mockOrders = generateMockOrders(
-      qty,
-      createdUsers,
-      createdProducts
-    );
-
-    const createdOrders = await orderRepository.createMany(
-      mockOrders
-    );
-
-    logger.info(
-      `${createdOrders.length} pedidos creados correctamente`
-    );
-
-    const mockDeliveries = generateMockDeliveries(
-      qty,
-      createdOrders,
-      createdDrivers
-    );
-
-    const createdDeliveries =
-      await deliveryRepository.createMany(
-        mockDeliveries
-      );
-
-    logger.info(
-      `${createdDeliveries.length} entregas creadas correctamente`
-    );
-
-    const result = {
-      users: createdUsers.length,
-      drivers: createdDrivers.length,
-      products: createdProducts.length,
-      orders: createdOrders.length,
-      deliveries: createdDeliveries.length,
-    };
-
-    logger.info("Seed de ShipNow completado correctamente");
-
+      return {
+        users: createdUsers.length,
+        drivers: createdDrivers.length,
+        products: createdProducts.length,
+        orders: createdOrders.length,
+        deliveries: createdDeliveries.length,
+      };
+    });
+    logger.info("Seed de ShipNow completado", result);
     return result;
   } catch (error) {
-    if (error instanceof AppError) {
-      throw error;
-    }
-
-    logger.error(
-      `Error al generar y guardar mocks: ${error.message}`,
-      { stack: error.stack }
-    );
-
+    if (error instanceof AppError) throw error;
+    logger.error("Falló el seed de ShipNow", { errorName: error.name });
     throw new AppError("MOCK_SEED_FAILED");
   }
 };

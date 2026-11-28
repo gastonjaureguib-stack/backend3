@@ -285,9 +285,10 @@ const orderPaths = {
         Las transiciones de estado están sujetas a
         las reglas del servicio.
 
-        La cancelación puede implicar la restitución
-        del inventario y debe respetar la relación
-        existente con las entregas.
+        Cancelar devuelve el inventario una sola vez. Se permite en pending o
+        processing sin entrega o con entrega cancelled, y en shipped solo si
+        la entrega está cancelled. Las entregas activas o completadas bloquean
+        la cancelación. La entrega cancelada se conserva como historial.
       `,
       operationId: "updateOrder",
 

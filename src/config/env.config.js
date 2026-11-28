@@ -7,6 +7,7 @@ const isTestEnvironment = process.env.NODE_ENV === "test";
 const envResult = dotenv.config({
   path: isTestEnvironment ? ".env.test" : ".env",
   override: isTestEnvironment,
+  quiet: true,
 });
 
 if (isTestEnvironment) {
@@ -82,7 +83,7 @@ if (isTestEnvironment) {
   if (
     mongoUrl.protocol !== "mongodb:" ||
     mongoUrl.hostname !== "127.0.0.1" ||
-    mongoUrl.port !== "27017" ||
+    !mongoUrl.port ||
     mongoUrl.pathname !== "/shipnow_test"
   ) {
     throw new Error(

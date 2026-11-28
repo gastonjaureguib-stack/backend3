@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { PRODUCT_STATUS } from "../constants/index.js";
+import { PRODUCT_STATUS, MAX_STOCK, MAX_MONEY } from "../constants/index.js";
 
 const productSchema = new mongoose.Schema(
   {
@@ -25,6 +25,7 @@ const productSchema = new mongoose.Schema(
       type: Number,
       required: true,
       min: 0,
+      max: MAX_MONEY,
     },
 
     stock: {
@@ -32,6 +33,8 @@ const productSchema = new mongoose.Schema(
       required: true,
       min: 0,
       default: 0,
+      max: MAX_STOCK,
+      validate: Number.isSafeInteger,
     },
 
     status: {

@@ -1,5 +1,5 @@
 
-import { RESPONSE_STATUS } from "../../constants/index.js";
+import { MAX_MOCK_QUANTITY, RESPONSE_STATUS } from "../../constants/index.js";
 
 const schemaRef = (name) => ({
   $ref: `#/components/schemas/${name}`,
@@ -15,6 +15,7 @@ const quantityParameter = {
     type: "integer",
     minimum: 1,
     default: 10,
+    maximum: MAX_MOCK_QUANTITY,
   },
   example: 5,
 };
@@ -70,7 +71,7 @@ const errorResponse = (description, errors) => ({
 
 const invalidQuantity = {
   code: "INVALID_MOCK_QUANTITY",
-  message: "La cantidad de mocks debe ser un número entero positivo",
+  message: "La cantidad de mocks debe ser un entero entre 1 y 50",
 };
 
 const internalError = errorResponse(

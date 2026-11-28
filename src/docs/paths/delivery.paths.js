@@ -256,14 +256,14 @@ const deliveryPaths = {
       tags: ["Deliveries"],
       summary: "Obtener entrega por pedido",
       description:
-        "Consulta la entrega asociada a un pedido mediante el identificador del pedido.",
+        "Consulta un resumen del envío por ID de pedido: estado, última actualización y repartidor. El pedido solo incluye ID, estado, prioridad y total. Para consultar las líneas del pedido y los comprobantes usá GET /api/deliveries/{id} con el _id de la entrega.",
       operationId: "getDeliveryByOrderId",
 
       responses: {
         200: {
           description: "Entrega encontrada.",
           ...successResponse(
-            schemaRef("DeliveryPopulated")
+            schemaRef("DeliveryListItem")
           ),
         },
 
@@ -391,19 +391,10 @@ const deliveryPaths = {
       tags: ["Deliveries"],
       summary: "Eliminar entrega",
       description:
-        "Solicita la eliminación de una entrega. El servicio puede rechazar la operación para conservar el historial logístico.",
+        "Las entregas existentes se conservan para preservar el historial logístico. La operación devuelve un conflicto.",
       operationId: "deleteDelivery",
 
       responses: {
-        200: {
-          description:
-            "Entrega eliminada si las reglas de negocio lo permiten.",
-          ...successResponse(
-            null,
-            "Entrega eliminada correctamente"
-          ),
-        },
-
         400: errorResponse(
           "Identificador inválido.",
           [errors.invalidObjectId]

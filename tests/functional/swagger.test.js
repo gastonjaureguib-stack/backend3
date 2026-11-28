@@ -25,7 +25,7 @@ describe("Swagger - Pruebas funcionales", () => {
     expect(response.text).to.include("swagger-ui-init.js");
   });
 
-  it("debe servir la especificación OpenAPI con los seis grupos y sus rutas", async () => {
+  it("debe servir la especificación OpenAPI con sus grupos y sus rutas", async () => {
     const response = await request(app).get("/api/docs/swagger-ui-init.js");
 
     expect(response.status).to.equal(200);
@@ -52,7 +52,7 @@ describe("Swagger - Pruebas funcionales", () => {
     }
     expect(specification.info.title).to.equal("ShipNow API");
     expect(specification.tags.map((tag) => tag.name)).to.have.members([
-      "Users", "Products", "Orders", "Deliveries", "Mocks", "Logger",
+      "Users", "Products", "Orders", "Deliveries", "Mocks", "Logger", "Health",
     ]);
 
     for (const [path, method] of [

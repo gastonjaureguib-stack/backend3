@@ -39,3 +39,9 @@ export const RESPONSE_STATUS = Object.freeze({
   SUCCESS: "success",
   ERROR: "error",
 });
+
+export const MAX_ENTITY_FILES = 10;
+export const MAX_MOCK_QUANTITY = 50;
+export const MAX_ORDER_LINES = 50;
+export const MAX_STOCK = Number.MAX_SAFE_INTEGER;
+export const MAX_MONEY = 1_000_000_000_000;

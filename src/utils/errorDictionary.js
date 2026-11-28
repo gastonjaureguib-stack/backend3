@@ -1,5 +1,13 @@
 
 const errorDictionary = {
+  MONEY_OUT_OF_RANGE: { statusCode: 400, code: "MONEY_OUT_OF_RANGE", message: "El importe supera el rango monetario permitido" },
+  STOCK_LIMIT_EXCEEDED: { statusCode: 409, code: "STOCK_LIMIT_EXCEEDED", message: "El inventario supera el límite permitido" },
+  RATE_LIMIT_EXCEEDED: { statusCode: 429, code: "RATE_LIMIT_EXCEEDED", message: "Demasiadas solicitudes" },
+  INVALID_JSON: { statusCode: 400, code: "INVALID_JSON", message: "El cuerpo JSON no es v?lido" },
+  PAYLOAD_TOO_LARGE: { statusCode: 413, code: "PAYLOAD_TOO_LARGE", message: "El cuerpo supera el tama?o permitido" },
+  UNSUPPORTED_MEDIA_TYPE: { statusCode: 415, code: "UNSUPPORTED_MEDIA_TYPE", message: "El tipo o la codificaci?n del cuerpo no se admite" },
+  USER_IN_USE: { statusCode: 409, code: "USER_IN_USE", message: "El usuario tiene pedidos o entregas asociados" },
+  FILE_QUOTA_EXCEEDED: { statusCode: 409, code: "FILE_QUOTA_EXCEEDED", message: "La entidad alcanz? su cuota de archivos" },
   FILE_REQUIRED: {
     statusCode: 400, code: "FILE_REQUIRED", message: "Debes adjuntar un archivo",
   },
@@ -189,7 +197,7 @@ const errorDictionary = {
   INVALID_MOCK_QUANTITY: {
     statusCode: 400,
     code: "INVALID_MOCK_QUANTITY",
-    message: "La cantidad de mocks debe ser un número entero positivo",
+    message: "La cantidad de mocks debe ser un entero entre 1 y 50",
   },
 
   MOCK_DATA_REQUIRED: {

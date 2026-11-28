@@ -7,7 +7,7 @@ const positiveInteger = z.string().regex(/^\d+$/).transform(Number)
 export const paginationSchema = z.object({
   page: positiveInteger.default(1),
   limit: positiveInteger.pipe(z.number().max(100)).default(20),
-});
+}).strict();
 
 export const parseListQuery = (schema, query = {}) => {
   const result = schema.safeParse(query);

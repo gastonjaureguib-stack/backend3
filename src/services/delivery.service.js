@@ -9,6 +9,7 @@ import userRepository from "../repositories/user.repository.js";
 import {
   DELIVERY_STATUS,
   ORDER_STATUS,
+  MAX_ENTITY_FILES,
   USER_ROLES,
 } from "../constants/index.js";
 
@@ -38,12 +39,14 @@ const ELIGIBLE_ORDER_STATUSES = [
 
 class DeliveryService {
   async getReceiptTarget(id) {
-    const delivery = await this.getDeliveryById(id);
+    const delivery = await deliveryRepository.getReceiptTarget(id);
+    if (!delivery) throw new AppError("DELIVERY_NOT_FOUND");
 
     if (delivery.status !== DELIVERY_STATUS.DELIVERED) {
       throw new AppError("DELIVERY_RECEIPT_NOT_ALLOWED");
     }
 
+    if (delivery.receipts?.length >= MAX_ENTITY_FILES) throw new AppError("FILE_QUOTA_EXCEEDED");
     return delivery;
   }
 
@@ -55,8 +58,8 @@ class DeliveryService {
       append: (metadata) => deliveryRepository.addReceipt(id, metadata),
       isAssociated: (fileId) => deliveryRepository.hasReceipt(id, fileId),
       missingError: async () => {
-        await this.getDeliveryById(id);
-        return new AppError("DELIVERY_RECEIPT_NOT_ALLOWED");
+        await this.getReceiptTarget(id);
+        return new AppError("FILE_QUOTA_EXCEEDED");
       },
     });
   }
@@ -66,10 +69,7 @@ class DeliveryService {
       throw new AppError("INVALID_OBJECT_ID");
     }
 
-    const driver = await userRepository.getById(
-      driverId,
-      { session }
-    );
+    const driver = await userRepository.lockReference(driverId, session);
 
     if (!driver) {
       throw new AppError("DELIVERY_DRIVER_NOT_FOUND");
@@ -156,10 +156,7 @@ class DeliveryService {
           }
 
           const existingDelivery =
-            await deliveryRepository.getByOrderId(
-              orderId,
-              { session }
-            );
+            await deliveryRepository.existsByOrderId(orderId, session);
 
           if (existingDelivery) {
             throw new AppError(
@@ -354,21 +351,10 @@ class DeliveryService {
         }
 
         if (
-          nextStatus === DELIVERY_STATUS.IN_TRANSIT &&
-          order.status !== ORDER_STATUS.SHIPPED
+          nextStatus === DELIVERY_STATUS.IN_TRANSIT ||
+          nextStatus === DELIVERY_STATUS.DELIVERED
         ) {
-          throw new AppError(
-            "DELIVERY_ORDER_NOT_ELIGIBLE"
-          );
-        }
-
-        if (
-          nextStatus === DELIVERY_STATUS.DELIVERED &&
-          order.status !== ORDER_STATUS.SHIPPED
-        ) {
-          throw new AppError(
-            "DELIVERY_ORDER_NOT_ELIGIBLE"
-          );
+          if (order.status !== ORDER_STATUS.SHIPPED) throw new AppError("DELIVERY_ORDER_NOT_ELIGIBLE");
         }
 
         if (

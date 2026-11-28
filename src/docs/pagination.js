@@ -31,7 +31,7 @@ export const paginatedResponse = (items) => ({
 });
 
 export const invalidListQuery = {
-  description: "Parámetros de consulta inválidos.",
+  description: "Parámetros de consulta inválidos. El mensaje identifica los campos rechazados.",
   content: {
     "application/json": {
       schema: { $ref: "#/components/schemas/Error" },

@@ -24,8 +24,9 @@ export const uploadOperation = (tag, field, entityError) => {
   return {
     post: {
       tags: [tag],
+      operationId: document ? "uploadUserDocument" : "uploadDeliveryReceipt",
       summary: document ? "Adjuntar documento de usuario" : "Adjuntar comprobante de entrega",
-      description: "Un archivo PDF, JPG, JPEG o PNG de hasta 5 MiB (5242880 bytes). Se validan extensión, MIME y firma básica. " +
+      description: "Cuota de 10 archivos por entidad. Un archivo PDF, JPG, JPEG o PNG de hasta 5 MiB (5242880 bytes). Se validan extensión, MIME y firma básica. " +
         (document
           ? "documentType es obligatorio: identification, proof_of_address u other."
           : "Solo disponible para entregas delivered; no modifica estados. Sin campos de texto."),
@@ -84,9 +85,10 @@ export const uploadOperation = (tag, field, entityError) => {
           ...(document ? ["INVALID_DOCUMENT_TYPE"] : []),
         ]),
         404: response("Entidad inexistente", [entityError]),
-        ...(!document ? {
-          409: response("Estado de entrega incompatible", ["DELIVERY_RECEIPT_NOT_ALLOWED"]),
-        } : {}),
+        409: response("Cuota agotada o estado incompatible", [
+          "FILE_QUOTA_EXCEEDED",
+          ...(document ? [] : ["DELIVERY_RECEIPT_NOT_ALLOWED"]),
+        ]),
         413: response("Archivo mayor a 5 MiB", ["FILE_TOO_LARGE"]),
         500: response("Error de almacenamiento o persistencia", [
           "FILE_STORAGE_ERROR", "INTERNAL_SERVER_ERROR",

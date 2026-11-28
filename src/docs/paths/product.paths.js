@@ -282,7 +282,7 @@ const productPaths = {
       tags: ["Products"],
       summary: "Ajustar inventario",
       description:
-        "Incrementa o disminuye el stock de un producto mediante un ajuste entero distinto de cero. No permite que el inventario quede negativo.",
+        "Incrementa o disminuye el stock de un producto mediante un ajuste entero distinto de cero. El stock disponible más las unidades reservadas por pedidos pendientes, en preparación o enviados no puede superar 9007199254740991. El stock disponible nunca puede ser negativo.",
       operationId: "adjustProductStock",
       requestBody: {
         required: true,

@@ -109,7 +109,7 @@ describe("Uploads - Pruebas funcionales", () => {
     const uri = new URL(config.mongodbUri);
     if (process.env.NODE_ENV !== "test" || config.nodeEnv !== "test" ||
         uri.protocol !== "mongodb:" || uri.hostname !== "127.0.0.1" ||
-        uri.port !== "27017" || uri.pathname !== "/shipnow_test" ||
+        !uri.port || uri.pathname !== "/shipnow_test" ||
         uri.searchParams.get("replicaSet") !== "rs0" ||
         [...uri.searchParams.keys()].some((key) => key.toLowerCase() === "dbname")) {
       throw new Error("Configuración de uploads insegura");
@@ -422,6 +422,32 @@ describe("Uploads - Pruebas funcionales", () => {
       if (descriptor) Object.defineProperty(deliveryRepository, "addReceipt", descriptor);
       else delete deliveryRepository.addReceipt;
     }
+  });
+
+  it("acota la cuota de documentos con dos cargas concurrentes", async () => {
+    for (let index = 0; index < 9; index++) {
+      const response = await documentRequest().field("documentType", "other")
+        .attach("document", pdf, { filename: "doc.pdf", contentType: "application/pdf" });
+      expect(response.status).to.equal(201);
+    }
+    const responses = await Promise.all(Array.from({ length: 2 }, () =>
+      documentRequest().field("documentType", "other")
+        .attach("document", pdf, { filename: "doc.pdf", contentType: "application/pdf" })
+    ));
+    expect(responses.map(({ status }) => status).sort()).to.deep.equal([201, 409]);
+    errorResponse(responses.find(({ status }) => status === 409), 409, "FILE_QUOTA_EXCEEDED");
+    expect((await User.findById(user._id)).documents).to.have.lengthOf(10);
+    expect(await files()).to.have.lengthOf(10);
+  });
+
+  it("rechaza una cuota llena antes de procesar un multipart sin archivo", async () => {
+    for (let index = 0; index < 10; index++) {
+      const response = await documentRequest().field("documentType", "other")
+        .attach("document", pdf, { filename: "doc.pdf", contentType: "application/pdf" });
+      expect(response.status).to.equal(201);
+    }
+    errorResponse(await documentRequest().field("documentType", "other"), 409, "FILE_QUOTA_EXCEEDED");
+    expect(await files()).to.have.lengthOf(10);
   });
 
   it("debe eliminar los archivos propios cuando se elimina el usuario", async () => {

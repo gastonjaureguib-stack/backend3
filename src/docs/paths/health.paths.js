@@ -19,10 +19,11 @@ const healthResponse = (description, status) => ({
 export default {
   "/health": {
     get: {
+      tags: ["Health"],
       summary: "Consultar disponibilidad de la API",
       operationId: "getHealth",
       responses: {
-        200: healthResponse("MongoDB conectado.", "ok"),
+        200: healthResponse("MongoDB tiene un primario escribible.", "ok"),
         503: healthResponse("MongoDB no disponible.", "unavailable"),
       },
     },

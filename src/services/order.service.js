@@ -7,7 +7,8 @@ import productRepository from "../repositories/product.repository.js";
 import userRepository from "../repositories/user.repository.js";
 import deliveryRepository from "../repositories/delivery.repository.js";
 
-import { ORDER_STATUS } from "../constants/index.js";
+import { DELIVERY_STATUS, ORDER_STATUS, MAX_ORDER_LINES } from "../constants/index.js";
+import { fromCents, MAX_CENTS, toCents } from "../utils/money.js";
 import AppError from "../utils/AppError.js";
 
 const ALLOWED_TRANSITIONS = Object.freeze({
@@ -44,7 +45,7 @@ class OrderService {
   async createOrder(orderData) {
     const { user, products, priority } = orderData;
 
-    if (!Array.isArray(products) || products.length === 0) {
+    if (!Array.isArray(products) || products.length === 0 || products.length > MAX_ORDER_LINES) {
       throw new AppError("VALIDATION_ERROR");
     }
 
@@ -60,7 +61,7 @@ class OrderService {
         throw new AppError("VALIDATION_ERROR");
       }
 
-      const productId = String(item.product);
+      const productId = String(item.product).toLowerCase();
 
       if (productIds.has(productId)) {
         throw new AppError("VALIDATION_ERROR");
@@ -70,67 +71,39 @@ class OrderService {
     }
 
     return mongoose.connection.transaction(async (session) => {
-      const existingUser = await userRepository.getById(
-        user,
-        { session }
-      );
+      const existingUser = await userRepository.lockReference(user, session);
 
       if (!existingUser) {
         throw new AppError("USER_NOT_FOUND");
       }
 
       const orderProducts = [];
-      let total = 0;
+      let total = 0n;
 
       for (const item of products) {
-        const product = await productRepository.getById(
-          item.product,
-          { session }
-        );
-
+        const product = await productRepository.reserveStock(item.product, item.quantity, { session });
         if (!product) {
-          throw new AppError("PRODUCT_NOT_FOUND");
+          if (!(await productRepository.exists(item.product, session))) {
+            throw new AppError("PRODUCT_NOT_FOUND");
+          }
+          throw new AppError("ORDER_INSUFFICIENT_STOCK");
         }
-
-        if (
-          !Number.isFinite(product.price) ||
-          product.price < 0
-        ) {
-          throw new AppError("VALIDATION_ERROR");
-        }
-
-        const reservedProduct =
-          await productRepository.reserveStock(
-            item.product,
-            item.quantity,
-            { session }
-          );
-
-        if (!reservedProduct) {
-          throw new AppError(
-            "ORDER_INSUFFICIENT_STOCK",
-            `Stock insuficiente para el producto ${product.name}.`
-          );
-        }
+        const cents = toCents(product.price);
+        total += cents * BigInt(item.quantity);
+        if (total > MAX_CENTS) throw new AppError("MONEY_OUT_OF_RANGE");
 
         orderProducts.push({
           product: product._id,
           quantity: item.quantity,
+          unitPrice: fromCents(cents),
         });
-
-        total += product.price * item.quantity;
-      }
-
-      if (!Number.isFinite(total)) {
-        throw new AppError("VALIDATION_ERROR");
       }
 
       return orderRepository.create(
         {
           user,
           products: orderProducts,
-          total:
-            Math.round((total + Number.EPSILON) * 100) / 100,
+          total: fromCents(total),
           priority,
           status: ORDER_STATUS.PENDING,
         },
@@ -201,10 +174,7 @@ class OrderService {
         // de la misma transacción.
         if (status === ORDER_STATUS.DELIVERED) {
           const delivery =
-            await deliveryRepository.getByOrderId(
-              id,
-              { session }
-            );
+            await deliveryRepository.existsByOrderId(id, session);
 
           if (delivery) {
             throw new AppError(
@@ -240,10 +210,7 @@ class OrderService {
 
   async cancelOrder(id) {
     return mongoose.connection.transaction(async (session) => {
-      const order = await orderRepository.getById(
-        id,
-        { session }
-      );
+      const order = await orderRepository.getForCancellation(id, session);
 
       if (!order) {
         throw new AppError("ORDER_NOT_FOUND");
@@ -253,21 +220,13 @@ class OrderService {
         throw new AppError("ORDER_ALREADY_CANCELLED");
       }
 
-      if (
-        ![
-          ORDER_STATUS.PENDING,
-          ORDER_STATUS.PROCESSING,
-        ].includes(order.status)
-      ) {
-        throw new AppError("ORDER_CANNOT_BE_CANCELLED");
-      }
+      const delivery = await deliveryRepository.getStatusByOrderId(id, session);
+      const cancelledDelivery = delivery?.status === DELIVERY_STATUS.CANCELLED;
+      const eligible = [ORDER_STATUS.PENDING, ORDER_STATUS.PROCESSING].includes(order.status) ||
+        (order.status === ORDER_STATUS.SHIPPED && cancelledDelivery);
+      if (!eligible) throw new AppError("ORDER_CANNOT_BE_CANCELLED");
 
-      const delivery = await deliveryRepository.getByOrderId(
-        id,
-        { session }
-      );
-
-      if (delivery) {
+      if (delivery && !cancelledDelivery) {
         throw new AppError("ORDER_DELIVERY_CONFLICT");
       }
 
@@ -297,7 +256,10 @@ class OrderService {
           );
 
         if (!releasedProduct) {
-          throw new AppError("PRODUCT_NOT_FOUND");
+          if (!(await productRepository.exists(productId, session))) {
+            throw new AppError("PRODUCT_NOT_FOUND");
+          }
+          throw new AppError("STOCK_LIMIT_EXCEEDED");
         }
       }
 
@@ -320,10 +282,7 @@ class OrderService {
         throw new AppError("ORDER_CANNOT_BE_DELETED");
       }
 
-      const delivery = await deliveryRepository.getByOrderId(
-        id,
-        { session }
-      );
+      const delivery = await deliveryRepository.existsByOrderId(id, session);
 
       if (delivery) {
         throw new AppError("ORDER_DELIVERY_CONFLICT");

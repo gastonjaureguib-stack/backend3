@@ -79,6 +79,12 @@ const productProperties = {
   },
 };
 
+const priceInput = {
+  ...productProperties.price,
+  maximum: 1000000000000,
+  description: "En altas y ediciones se redondea a dos decimales, con mitades hacia arriba.",
+};
+
 const deliveryAddress = {
   type: "string",
   minLength: 5,
@@ -134,6 +140,14 @@ const schemas = {
     },
   },
 
+  CreatedUser: {
+    allOf: [reference("User"), {
+      type: "object",
+      required: ["id"],
+      properties: { id: { ...objectId, deprecated: true } },
+    }],
+  },
+
   UserListItem: {
     type: "object",
     required: ["_id", "firstName", "lastName", "email", "role"],
@@ -182,7 +196,8 @@ const schemas = {
         type: "string",
         format: "password",
         minLength: 8,
-        maxLength: 100,
+        maxLength: 72,
+        description: "Máximo 72 bytes UTF-8.",
         writeOnly: true,
         example: "ClaveSegura123",
       },
@@ -199,7 +214,8 @@ const schemas = {
         type: "string",
         format: "password",
         minLength: 8,
-        maxLength: 100,
+        maxLength: 72,
+        description: "Máximo 72 bytes UTF-8.",
         writeOnly: true,
       },
     },
@@ -257,6 +273,7 @@ const schemas = {
     ],
     properties: {
       ...productProperties,
+      price: priceInput,
       stock: {
         type: "integer",
         minimum: 0,
@@ -270,7 +287,7 @@ const schemas = {
     type: "object",
     additionalProperties: false,
     minProperties: 1,
-    properties: productProperties,
+    properties: { ...productProperties, price: priceInput },
   },
 
   AdjustProductStockRequest: {
@@ -292,11 +309,22 @@ const schemas = {
     },
   },
 
+  OrderItemInput: {
+    type: "object",
+    additionalProperties: false,
+    required: ["product", "quantity"],
+    properties: {
+      product: reference("ObjectId"),
+      quantity: { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
+    },
+  },
+
   OrderItem: {
     type: "object",
     required: ["product", "quantity"],
     properties: {
       product: reference("ObjectId"),
+      unitPrice: { type: "number", minimum: 0, description: "Precio al reservar, si está disponible." },
       quantity: {
         type: "integer",
         minimum: 1,
@@ -311,6 +339,7 @@ const schemas = {
     required: ["product", "quantity"],
     properties: {
       product: nullableReference("ProductSummary"),
+      unitPrice: { type: "number", minimum: 0, description: "Precio al reservar, si está disponible." },
       quantity: {
         type: "integer",
         minimum: 1,
@@ -400,10 +429,10 @@ const schemas = {
       products: {
         type: "array",
         minItems: 1,
-        uniqueItems: false,
+        maxItems: 50,
         description:
           "No se permite repetir un mismo producto en el pedido.",
-        items: reference("OrderItem"),
+        items: reference("OrderItemInput"),
       },
       priority: {
         type: "string",

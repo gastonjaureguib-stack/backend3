@@ -1,4 +1,5 @@
 
+import { randomUUID } from "node:crypto";
 import express from "express";
 import swaggerUi from "swagger-ui-express";
 
@@ -11,6 +12,7 @@ import deliveryRouter from "./routes/delivery.routes.js";
 import swaggerConfig from "./config/swagger.config.js";
 
 import AppError from "./utils/AppError.js";
+import { createRateLimiter, localOnly } from "./middlewares/localAccess.middleware.js";
 import errorHandler from "./middlewares/error.middleware.js";
 
 import logger from "./config/logger.config.js";
@@ -19,7 +21,17 @@ import { getHealth } from "./controllers/health.controller.js";
 
 const app = express();
 
-app.use(express.json());
+app.disable("x-powered-by");
+app.use((req, res, next) => {
+  req.requestId = randomUUID();
+  res.set("X-Request-Id", req.requestId);
+  res.set("X-Content-Type-Options", "nosniff");
+  res.set("X-Frame-Options", "DENY");
+  res.set("Referrer-Policy", "no-referrer");
+  next();
+});
+if (config.nodeEnv !== "test") app.use("/api", createRateLimiter());
+app.use("/api", express.json({ limit: "100kb" }));
 app.get("/health", getHealth);
 
 app.use(
@@ -40,9 +52,9 @@ if (
   config.nodeEnv === "development" ||
   config.nodeEnv === "test"
 ) {
-  app.use("/api/mocks", mockRouter);
+  app.use("/api/mocks", localOnly, mockRouter);
 
-  app.get("/api/logger/test", (req, res) => {
+  app.get("/api/logger/test", localOnly, (req, res) => {
     logger.debug("Prueba del nivel DEBUG");
     logger.http("Prueba del nivel HTTP");
     logger.info("Prueba del nivel INFO");

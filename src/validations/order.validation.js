@@ -1,10 +1,11 @@
 import { paginationSchema } from "./pagination.validation.js";
 import { z } from "zod";
-import { ORDER_PRIORITY, ORDER_STATUS } from "../constants/index.js";
+import { ORDER_PRIORITY, ORDER_STATUS, MAX_ORDER_LINES } from "../constants/index.js";
 
 const objectIdSchema = z
   .string()
-  .regex(/^[a-fA-F0-9]{24}$/, "El ID proporcionado no es válido");
+  .regex(/^[a-fA-F0-9]{24}$/, "El ID proporcionado no es válido")
+  .transform((value) => value.toLowerCase());
 
 const orderItemSchema = z
   .object({
@@ -24,6 +25,7 @@ export const createOrderSchema = z
     products: z
       .array(orderItemSchema)
       .min(1, "El pedido debe contener al menos un producto")
+      .max(MAX_ORDER_LINES, "El pedido admite hasta 50 líneas")
       .superRefine((products, ctx) => {
         const productIds = new Set();
 

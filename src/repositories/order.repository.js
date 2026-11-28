@@ -1,3 +1,5 @@
+import mongoose from "mongoose";
+import { ORDER_STATUS } from "../constants/index.js";
 import { paginate } from "./paginate.js";
 import Order from "../models/order.model.js";
 
@@ -20,6 +22,29 @@ class OrderRepository {
       .select("-__v")
       .session(session)
       .lean();
+  }
+
+  async getForCancellation(id, session) {
+    return Order.findById(id).select("status products").session(session).lean();
+  }
+
+  async reservedQuantity(id, session) {
+    const product = new mongoose.Types.ObjectId(id);
+    const [result] = await Order.aggregate([
+      { $match: { "products.product": product, status: {
+        $in: [ORDER_STATUS.PENDING, ORDER_STATUS.PROCESSING, ORDER_STATUS.SHIPPED],
+      } } },
+      { $unwind: "$products" },
+      { $match: { "products.product": product } },
+      { $group: { _id: null, total: {
+        $sum: { $toDecimal: { $toLong: "$products.quantity" } },
+      } } },
+    ]).session(session);
+    return result ? BigInt(result.total.toString()) : 0n;
+  }
+
+  async existsByUserId(user, session) {
+    return Order.exists({ user }).session(session);
   }
 
   async existsByProductId(productId, options = {}) {

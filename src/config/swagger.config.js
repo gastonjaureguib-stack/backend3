@@ -1,4 +1,5 @@
 
+import errorDictionary from "../utils/errorDictionary.js";
 import config from "./env.config.js";
 
 import schemas from "../docs/schemas.js";
@@ -50,6 +51,7 @@ const swaggerConfig = {
   ],
 
   tags: [
+    { name: "Health", description: "Disponibilidad de la API y MongoDB" },
     {
       name: "Users",
       description: "Gestión de usuarios y repartidores",
@@ -95,5 +97,48 @@ const swaggerConfig = {
     parameters: {},
   },
 };
+
+for (const [path, item] of Object.entries(swaggerConfig.paths)) {
+  for (const operation of Object.values(item)) {
+    if (!operation.responses) continue;
+    const codes = path.startsWith("/api/")
+      ? ["RATE_LIMIT_EXCEEDED", "INVALID_JSON", "PAYLOAD_TOO_LARGE", "UNSUPPORTED_MEDIA_TYPE"]
+      : [];
+    if (operation.operationId === "createOrder" ||
+        ["/api/products", "/api/products/{id}"].includes(path) && operation.requestBody) {
+      codes.push("MONEY_OUT_OF_RANGE");
+    }
+    if (["updateOrder", "adjustProductStock"].includes(operation.operationId)) {
+      codes.push("STOCK_LIMIT_EXCEEDED");
+    }
+    for (const code of codes) {
+      const { statusCode, message } = errorDictionary[code];
+      const response = operation.responses[statusCode] ??= { description: message };
+      if (statusCode === 429) {
+        response.headers = { "Retry-After": {
+          description: "Segundos hasta la apertura de la próxima ventana.",
+          schema: { type: "integer", minimum: 1, maximum: 60 },
+        } };
+      }
+      response.content ??= {};
+      const json = response.content["application/json"] ??= {
+        schema: { $ref: "#/components/schemas/Error" },
+      };
+      if (json.example) {
+        json.examples = { [json.example.code]: { value: json.example } };
+        delete json.example;
+      }
+      json.examples ??= {};
+      json.examples[code] = { value: { status: "error", code, message } };
+    }
+    for (const response of Object.values(operation.responses)) {
+      const json = response.content?.["application/json"];
+      const examples = [json?.example, ...Object.values(json?.examples ?? {}).map(({ value }) => value)];
+      if (examples.some((example) => example?.code === "VALIDATION_ERROR")) {
+        response.description += " El mensaje de validación puede variar según los datos enviados.";
+      }
+    }
+  }
+}
 
 export default swaggerConfig;

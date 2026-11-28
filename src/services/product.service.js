@@ -5,7 +5,8 @@ import mongoose from "mongoose";
 import productRepository from "../repositories/product.repository.js";
 import orderRepository from "../repositories/order.repository.js";
 
-import { PRODUCT_STATUS } from "../constants/index.js";
+import { PRODUCT_STATUS, MAX_STOCK } from "../constants/index.js";
+import { fromCents, toCents } from "../utils/money.js";
 import AppError from "../utils/AppError.js";
 
 const PRODUCT_FIELDS = [
@@ -67,6 +68,7 @@ class ProductService {
         ? PRODUCT_STATUS.AVAILABLE
         : PRODUCT_STATUS.OUT_OF_STOCK;
 
+    data.price = fromCents(toCents(data.price));
     return productRepository.create(data);
   }
 
@@ -90,17 +92,11 @@ class ProductService {
       throw new AppError("VALIDATION_ERROR");
     }
 
-    const existingProduct =
-      await productRepository.getById(id);
-
-    if (!existingProduct) {
-      throw new AppError("PRODUCT_NOT_FOUND");
-    }
-
-    return productRepository.update(
-      id,
-      productData
-    );
+    const data = { ...productData };
+    if (data.price !== undefined) data.price = fromCents(toCents(data.price));
+    const updated = await productRepository.update(id, data);
+    if (!updated) throw new AppError("PRODUCT_NOT_FOUND");
+    return updated;
   }
 
   async adjustProductStock(id, adjustment) {
@@ -123,18 +119,21 @@ class ProductService {
           throw new AppError("PRODUCT_NOT_FOUND");
         }
 
-        const nextStock =
-          product.stock + adjustment;
-
-        if (!Number.isSafeInteger(nextStock)) {
-          throw new AppError("VALIDATION_ERROR");
+        if (!Number.isSafeInteger(product.stock) || product.stock < 0) {
+          throw new AppError("STOCK_LIMIT_EXCEEDED");
         }
-
-        if (nextStock < 0) {
+        const next = BigInt(product.stock) + BigInt(adjustment);
+        if (next < 0n) {
           throw new AppError(
             "PRODUCT_INSUFFICIENT_STOCK"
           );
         }
+
+        if (adjustment > 0) {
+          const reserved = await orderRepository.reservedQuantity(id, session);
+          if (next + reserved > BigInt(MAX_STOCK)) throw new AppError("STOCK_LIMIT_EXCEEDED");
+        }
+        const nextStock = Number(next);
 
         const updatedProduct =
           await productRepository.updateIfStockMatches(

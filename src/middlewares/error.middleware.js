@@ -4,7 +4,19 @@ import errorDictionary from "../utils/errorDictionary.js";
 import logger from "../config/logger.config.js";
 import multer from "multer";
 
+const parserErrors = new Map([
+  ["entity.parse.failed", "INVALID_JSON"],
+  ["entity.too.large", "PAYLOAD_TOO_LARGE"],
+  ["charset.unsupported", "UNSUPPORTED_MEDIA_TYPE"],
+  ["encoding.unsupported", "UNSUPPORTED_MEDIA_TYPE"],
+  ["request.aborted", "INVALID_JSON"],
+  ["request.size.invalid", "INVALID_JSON"],
+]);
+
 const errorHandler = (error, req, res, next) => {
+  const parserCode = parserErrors.get(error.type);
+  if (parserCode) error = new AppError(parserCode);
+
   if (error instanceof multer.MulterError) {
     const code = error.code === "LIMIT_FILE_SIZE"
       ? "FILE_TOO_LARGE"
@@ -36,19 +48,20 @@ const errorHandler = (error, req, res, next) => {
 
   const errorContext = {
     method: req.method,
-    path: req.path,
+    route: req.route?.path,
+    requestId: req.requestId,
     statusCode,
     code,
   };
 
-  if (isAppError && statusCode < 500) {
+  if (isAppError && statusCode < 500 && statusCode !== 429) {
     logger.warning(
-      `${code}: ${message}`,
+      code,
       errorContext
     );
-  } else {
+  } else if (statusCode >= 500) {
     logger.error(
-      `${code}: ${message}`,
+      code,
       {
         ...errorContext,
         errorName: error.name,

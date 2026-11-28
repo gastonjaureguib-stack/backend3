@@ -45,13 +45,14 @@ describe("Mocks - Pruebas funcionales", () => {
     expect(String(value)).to.match(/^[a-fA-F0-9]{24}$/);
   };
 
-  const assertUser = (user, role) => {
+  const assertUser = (user, role, persisted = false) => {
     expect(user).to.be.an("object");
     expect(user.firstName).to.be.a("string").and.not.be.empty;
     expect(user.lastName).to.be.a("string").and.not.be.empty;
     expect(user.email).to.be.a("string");
     expect(user.email).to.match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/);
-    expect(user.password).to.be.a("string").and.not.be.empty;
+    if (persisted) expect(user.password).to.be.a("string").and.not.be.empty;
+    else expect(user).not.to.have.property("password");
     expect(user.role).to.be.oneOf(Object.values(USER_ROLES));
     expect(user.role).to.equal(role);
   };
@@ -108,7 +109,7 @@ describe("Mocks - Pruebas funcionales", () => {
       config.nodeEnv !== "test" ||
       uri.protocol !== "mongodb:" ||
       uri.hostname !== "127.0.0.1" ||
-      uri.port !== "27017" ||
+      !uri.port ||
       uri.pathname !== "/shipnow_test" ||
       uri.searchParams.getAll("replicaSet").length !== 1 ||
       uri.searchParams.get("replicaSet") !== "rs0" ||
@@ -416,8 +417,8 @@ describe("Mocks - Pruebas funcionales", () => {
 
         expect(user).to.exist;
         expect(driver).to.exist;
-        assertUser(user, USER_ROLES.USER);
-        assertUser(driver, USER_ROLES.DRIVER);
+        assertUser(user, USER_ROLES.USER, true);
+        assertUser(driver, USER_ROLES.DRIVER, true);
         assertProduct(product);
         assertOrder(order);
         assertDelivery(delivery);

@@ -29,8 +29,10 @@ export const createUserSchema = z.object({
   password: z
     .string()
     .min(8, "La contraseña debe tener al menos 8 caracteres")
-    .max(100, "La contraseña no puede superar los 100 caracteres"),
-});
+    .refine((password) => Buffer.byteLength(password, "utf8") <= 72, {
+      message: "La contraseña no puede superar los 72 bytes UTF-8",
+    }),
+}).strict();
 
 export const updateUserSchema = createUserSchema
   .partial()

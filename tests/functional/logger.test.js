@@ -3,7 +3,7 @@ import { expect } from "chai";
 import request from "supertest";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,6 +35,26 @@ describe("Logger - Pruebas funcionales", () => {
       http: 4,
       debug: 5,
     });
+  });
+
+  it("registra JSON estructurado con el ID de la respuesta sin datos de la consulta", async () => {
+    const response = await request(app).get("/api/no-existe?private=never-print-this");
+    const requestId = response.headers["x-request-id"];
+    const filename = join(logger.transports.find((item) => item.filename === "combined.log").dirname, "combined.log");
+    const deadline = Date.now() + 3000;
+    let event;
+    while (!event && Date.now() < deadline) {
+      const contents = await readFile(filename, "utf8").catch((error) => {
+        if (error.code !== "ENOENT") throw error;
+        return "";
+      });
+      const line = contents.split("\n").find((item) => item.includes(requestId));
+      if (line) event = JSON.parse(line);
+      else await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    expect(event).to.include({ code: "ROUTE_NOT_FOUND", requestId, statusCode: 404, level: "warning" });
+    expect(new Date(event.timestamp).toISOString()).to.equal(event.timestamp);
+    expect(JSON.stringify(event)).not.to.include("never-print-this");
   });
 
   it("debe restringir Logger y Mocks y mantener Swagger y health en production", async () => {

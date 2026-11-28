@@ -1,6 +1,6 @@
 import { paginate } from "./paginate.js";
 import Product from "../models/product.model.js";
-import { PRODUCT_STATUS } from "../constants/index.js";
+import { PRODUCT_STATUS, MAX_STOCK } from "../constants/index.js";
 
 class ProductRepository {
   async getAll({ filters, page, limit }) {
@@ -8,6 +8,10 @@ class ProductRepository {
       .select("-__v");
 
     return paginate(query, { page, limit });
+  }
+
+  async exists(id, session) {
+    return Product.exists({ _id: id }).session(session);
   }
 
   async getById(id, options = {}) {
@@ -82,12 +86,14 @@ class ProductRepository {
   }
 
   async reserveStock(id, quantity, options = {}) {
+    if (!Number.isSafeInteger(quantity) || quantity <= 0) return null;
     const { session = null } = options;
 
     return Product.findOneAndUpdate(
       {
         _id: id,
-        stock: { $gte: quantity },
+        stock: { $gte: quantity, $lte: MAX_STOCK },
+        $expr: { $eq: ["$stock", { $trunc: "$stock" }] },
         status: PRODUCT_STATUS.AVAILABLE,
       },
       [
@@ -115,15 +121,18 @@ class ProductRepository {
         session,
         updatePipeline: true,
       }
-    ).select("-__v");
+    ).select("price");
   }
 
   async releaseStock(id, quantity, options = {}) {
+    if (!Number.isSafeInteger(quantity) || quantity <= 0) return null;
     const { session = null } = options;
 
     return Product.findOneAndUpdate(
       {
         _id: id,
+        stock: { $gte: 0, $lte: MAX_STOCK - quantity },
+        $expr: { $eq: ["$stock", { $trunc: "$stock" }] },
       },
       [
         {

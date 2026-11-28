@@ -1,13 +1,14 @@
 import { paginate } from "./paginate.js";
+import { MAX_ENTITY_FILES } from "../constants/index.js";
 import User from "../models/user.model.js";
 
 class UserRepository {
   async addDocument(id, metadata) {
-    return User.findByIdAndUpdate(
-      id,
+    return User.findOneAndUpdate(
+      { _id: id, ["documents." + (MAX_ENTITY_FILES - 1)]: { $exists: false } },
       { $push: { documents: metadata } },
       { returnDocument: "after", runValidators: true }
-    ).select("-password -__v");
+    ).select("_id");
   }
 
   async hasDocument(id, fileId) {
@@ -19,6 +20,15 @@ class UserRepository {
       .select("-password -__v -documents");
 
     return paginate(query, { page, limit });
+  }
+
+  async getDocumentTarget(id) {
+    return User.findById(id).select({ role: 1, documents: { $slice: MAX_ENTITY_FILES } }).lean();
+  }
+
+  async lockReference(id, session) {
+    return User.findByIdAndUpdate(id, { $inc: { __v: 1 } }, { session, timestamps: false })
+      .select("_id role").lean();
   }
 
   async getById(id, options = {}) {

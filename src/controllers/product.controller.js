@@ -3,105 +3,81 @@ import productService from "../services/product.service.js";
 import { RESPONSE_STATUS } from "../constants/index.js";
 
 class ProductController {
-  async getAll(req, res, next) {
-    try {
-      const { payload, pagination } = await productService.getAllProducts(req.query);
+  async getAll(req, res) {
+    const { payload, pagination } = await productService.getAllProducts(req.query);
 
-      return res.status(200).json({
-        status: RESPONSE_STATUS.SUCCESS,
-        payload,
-        pagination,
-      });
-    } catch (error) {
-      return next(error);
-    }
+    return res.status(200).json({
+      status: RESPONSE_STATUS.SUCCESS,
+      payload,
+      pagination,
+    });
   }
 
-  async getById(req, res, next) {
-    try {
-      const { id } = req.params;
+  async getById(req, res) {
+    const { id } = req.params;
 
-      const product = await productService.getProductById(
-        id
-      );
+    const product = await productService.getProductById(
+      id
+    );
 
-      return res.status(200).json({
-        status: RESPONSE_STATUS.SUCCESS,
-        payload: product,
-      });
-    } catch (error) {
-      return next(error);
-    }
+    return res.status(200).json({
+      status: RESPONSE_STATUS.SUCCESS,
+      payload: product,
+    });
   }
 
-  async create(req, res, next) {
-    try {
-      const product = await productService.createProduct(
-        req.body
-      );
+  async create(req, res) {
+    const product = await productService.createProduct(
+      req.body
+    );
 
-      return res.status(201).json({
-        status: RESPONSE_STATUS.SUCCESS,
-        message: "Producto creado correctamente",
-        payload: product,
-      });
-    } catch (error) {
-      return next(error);
-    }
+    return res.status(201).json({
+      status: RESPONSE_STATUS.SUCCESS,
+      message: "Producto creado correctamente",
+      payload: product,
+    });
   }
 
-  async update(req, res, next) {
-    try {
-      const { id } = req.params;
+  async update(req, res) {
+    const { id } = req.params;
 
-      const product = await productService.updateProduct(
-        id,
-        req.body
-      );
+    const product = await productService.updateProduct(
+      id,
+      req.body
+    );
 
-      return res.status(200).json({
-        status: RESPONSE_STATUS.SUCCESS,
-        message: "Producto actualizado correctamente",
-        payload: product,
-      });
-    } catch (error) {
-      return next(error);
-    }
+    return res.status(200).json({
+      status: RESPONSE_STATUS.SUCCESS,
+      message: "Producto actualizado correctamente",
+      payload: product,
+    });
   }
 
-  async adjustStock(req, res, next) {
-    try {
-      const { id } = req.params;
-      const { adjustment } = req.body;
+  async adjustStock(req, res) {
+    const { id } = req.params;
+    const { adjustment } = req.body;
 
-      const product = await productService.adjustProductStock(
-        id,
-        adjustment
-      );
+    const product = await productService.adjustProductStock(
+      id,
+      adjustment
+    );
 
-      return res.status(200).json({
-        status: RESPONSE_STATUS.SUCCESS,
-        message: "Inventario actualizado correctamente",
-        payload: product,
-      });
-    } catch (error) {
-      return next(error);
-    }
+    return res.status(200).json({
+      status: RESPONSE_STATUS.SUCCESS,
+      message: "Inventario actualizado correctamente",
+      payload: product,
+    });
   }
 
-  async delete(req, res, next) {
-    try {
-      const { id } = req.params;
+  async delete(req, res) {
+    const { id } = req.params;
 
-      await productService.deleteProduct(id);
+    await productService.deleteProduct(id);
 
-      return res.status(200).json({
-        status: RESPONSE_STATUS.SUCCESS,
-        message: "Producto eliminado correctamente",
-      });
-    } catch (error) {
-      return next(error);
-    }
+    return res.status(200).json({
+      status: RESPONSE_STATUS.SUCCESS,
+      message: "Producto eliminado correctamente",
+    });
   }
 }
 
