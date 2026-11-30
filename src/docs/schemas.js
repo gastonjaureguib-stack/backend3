@@ -111,7 +111,11 @@ const schemas = {
       reference("FileMetadata"),
       {
         type: "object", required: ["documentType"],
-        properties: { documentType: { type: "string", enum: DOCUMENT_TYPES } },
+        properties: {
+          originalName: { type: "string", example: "documento.pdf" },
+          path: { type: "string", example: "users/documents/31d781fd-a99a-4ff6-b79d-4d4c5312429c.pdf" },
+          documentType: { type: "string", enum: DOCUMENT_TYPES },
+        },
       },
     ],
   },

@@ -1,6 +1,7 @@
 import { paginationParameters, paginatedResponse, invalidListQuery } from "../pagination.js";
 import { DELIVERY_STATUS } from "../../constants/index.js";
 import { uploadOperation } from "../upload.js";
+import errorDictionary from "../../utils/errorDictionary.js";
 
 const schemaRef = (name) => ({
   $ref: `#/components/schemas/${name}`,
@@ -71,6 +72,7 @@ const errorResponse = (description, errors) => ({
 });
 
 const errors = {
+  orderDeliveryConflict: errorDictionary.ORDER_DELIVERY_CONFLICT,
   invalidObjectId: {
     code: "INVALID_OBJECT_ID",
     message: "El ID proporcionado no es válido",
@@ -368,9 +370,10 @@ const deliveryPaths = {
         ),
 
         404: errorResponse(
-          "Entrega o repartidor no encontrado.",
+          "Entrega, pedido asociado o repartidor no encontrado.",
           [
             errors.notFound,
+            errors.orderNotFound,
             errors.driverNotFound,
           ]
         ),
@@ -380,6 +383,7 @@ const deliveryPaths = {
           [
             errors.invalidTransition,
             errors.orderNotEligible,
+            errors.orderDeliveryConflict,
           ]
         ),
 
@@ -440,13 +444,13 @@ const deliveryPaths = {
         ),
 
         404: errorResponse(
-          "Entrega no encontrada.",
-          [errors.notFound]
+          "Entrega o pedido asociado no encontrado.",
+          [errors.notFound, errors.orderNotFound]
         ),
 
         409: errorResponse(
-          "La entrega no puede cancelarse desde su estado actual.",
-          [errors.invalidTransition]
+          "La entrega no puede cancelarse por su estado o el del pedido asociado.",
+          [errors.invalidTransition, errors.orderNotEligible]
         ),
 
         500: internalError,

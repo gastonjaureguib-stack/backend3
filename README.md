@@ -2,7 +2,7 @@
 
 API REST de logística para gestionar usuarios y repartidores, catálogo, inventario, pedidos y entregas. ShipNow reserva stock al crear un pedido, lo devuelve al cancelar y sincroniza el pedido cuando finaliza la entrega. Incluye seguimiento, documentos de usuario y comprobantes, OpenAPI y pruebas funcionales.
 
-Proyecto de portfolio para Backend III, preentrega 8. La configuración incluida está pensada para una demostración local con datos sintéticos. Para exponerla a Internet o usar datos reales se requieren autenticación, autorización por recurso, TLS y una base de datos con acceso autenticado.
+Entrega Final de Backend III de Coderhouse. El proyecto integra una API de logística con un flujo de envío, documentación OpenAPI, pruebas funcionales y ejecución en contenedores. La configuración incluida está pensada para una demostración académica local con datos sintéticos. Para exponerla a Internet o usar datos reales se requieren autenticación, autorización por recurso, TLS y una base de datos con acceso autenticado.
 
 ## Inicio rápido con Docker Compose
 
@@ -47,12 +47,11 @@ flowchart LR
 
 ## Ejecución local
 
-Requisitos: Node.js 24, npm, MongoDB Community y mongosh. Instalá todas las dependencias y copiá el archivo de ejemplo:
+Requisitos: Node.js 24, npm, MongoDB Community y mongosh. Desde un checkout limpio, instalá todas las dependencias y prepará la configuración local:
 
 ```powershell
 npm ci --include=dev
 Copy-Item .env.example .env
-npm run dev
 ```
 
 Antes de iniciar Node, asegurate de que MongoDB tenga un replica set escribible. Si vas a crear una instancia local nueva, usá un directorio de datos vacío y un puerto libre. El ejemplo usa el puerto de la configuración por defecto:
@@ -70,6 +69,16 @@ db.hello()
 ```
 
 Esperá `setName: "rs0"` e `isWritablePrimary: true`. Si ya hay un servicio operativo, revisá su configuración y reutilizalo sin reinicializarlo.
+
+Con MongoDB listo, iniciá la API y comprobá health. Swagger UI queda disponible en `http://127.0.0.1:8080/api/docs/`.
+
+```powershell
+npm run dev
+# En otra terminal
+curl.exe -fsS http://127.0.0.1:8080/health
+```
+
+En Windows, si PowerShell bloquea `npm.ps1`, usá `npm.cmd` en los comandos de npm.
 
 | Variable | Uso |
 | --- | --- |
@@ -110,7 +119,9 @@ Node valida configuración al arrancar. Desarrollo lee `.env`, da prioridad a va
 - **Cancelaciones.** Un pedido pendiente o en preparación puede cancelarse si carece de entrega o la entrega está cancelada. Un pedido enviado puede cancelarse si su entrega ya está cancelada. Entregas activas o completadas bloquean la cancelación. La devolución de stock se confirma una vez y la entrega cancelada queda como historial.
 - **Seguimiento.** `GET /api/deliveries/order/:orderId` conserva el resumen del envío y del repartidor. El pedido del resumen contiene ID, estado, prioridad y total. Los clientes que antes leían líneas del pedido o comprobantes allí deben consultar `GET /api/deliveries/:id` con el `_id` de la entrega.
 
-### Flujo de pedido a entrega
+### Flujo de pedido a envío
+
+En ShipNow, `Delivery` representa el envío. Incluye el pedido asociado, el repartidor, el domicilio, el estado logístico y los comprobantes. `Order` representa el pedido comercial y gestiona la reserva de inventario.
 
 1. Prepará un repartidor sintético de forma explícita. Usá este comando solo contra la base de demostración configurada en la URI:
 
@@ -133,18 +144,18 @@ Winston escribe JSON con timestamp en `logs/error.log` y `logs/combined.log`. Ca
 
 ## Tests
 
-Copiá `.env.example` a `.env.test`, configurá `NODE_ENV=test` y la URI `mongodb://127.0.0.1:27017/shipnow_test?replicaSet=rs0`. El puerto puede cambiar si el replica set de pruebas usa otro puerto local. Las pruebas escriben en esta base específica, inicializan índices y limpian sus fixtures. Usá una base descartable y ejecutá las suites de forma serial. Uploads y logs usan rutas temporales.
+Creá una instancia de MongoDB descartable para las pruebas, con directorio de datos propio y un puerto local libre. Repetí la preparación de `rs0` de la sección de ejecución local usando el puerto de pruebas, por ejemplo `27028`. Configurá `.env.test` con `PORT=3001`, `NODE_ENV=test` y `MONGODB_URI=mongodb://127.0.0.1:27028/shipnow_test?replicaSet=rs0`. Las pruebas crean índices y limpian sus fixtures en `shipnow_test`. Las suites se ejecutan en serie, y los uploads y logs de prueba se limpian de sus directorios temporales.
 
 ```powershell
 npm ci --include=dev
 npm test -- --reporter dot
-npm exec -- mocha --no-config --timeout 15000 --require ./tests/setup/env.js tests/functional/uploads.test.js
-npm exec -- mocha --no-config --timeout 15000 --require ./tests/setup/env.js tests/functional/regressions.test.js
+npm test -- --grep "Uploads - Pruebas funcionales"
+npm test -- --grep "Regresiones de preentrega 8"
 ```
 
-**Última verificación local:** 177 pruebas aprobadas con `npm test` y 23 con `npm test -- --grep "Uploads - Pruebas funcionales"`. Ambas ejecuciones terminaron con código 0 sobre una instancia temporal de MongoDB 8.3 con `rs0`. En la verificación anterior también se comprobó la demo por HTTP desde una base vacía y se ejercitaron los manejadores de `SIGTERM` y `SIGINT` en subprocesos de Windows con solicitudes activas. Los casos multipart se verificaron por HTTP. Queda pendiente su revisión visual en Swagger UI.
+**Verificación final del 30/11/2026.** Una instalación desde los manifiestos con `npm ci --include=dev --offline --no-audit` terminó con código 0. Se usaron Node.js 24 y una instancia temporal de MongoDB 8.3 con `rs0`. La suite completa ejecutó 179 casos y la corrida específica de uploads ejecutó 23. Ambas terminaron con todos los casos aprobados, cero fallidos, cero pendientes y código 0. Se comprobó que las cuatro colecciones de prueba quedaron sin documentos y que las corridas no dejaron directorios temporales de logs ni uploads. Las pruebas incluyen el cierre por `SIGTERM` y `SIGINT` con solicitudes activas.
 
-`npm audit --omit=dev` devolvió cero hallazgos. La auditoría completa reportó tres entradas moderadas de desarrollo en el árbol de Mocha (glob, minimatch y Mocha por transitividad). Mocha se usa con patrones fijos del repositorio y se excluye de la imagen de producción.
+`npm audit --omit=dev` terminó con código 0 y reportó cero vulnerabilidades en el árbol de producción.
 
 Si Mocha falta, revisá que la instalación incluya dependencias de desarrollo. Si hay errores de transacciones, revisá el nombre de la base, el puerto y el primario de `rs0`. Si Compose no responde, verificá el motor de Docker antes de usar `docker compose up`.
 
@@ -157,15 +168,14 @@ docker run --rm --init --env-file .env.container -p 127.0.0.1:8080:8080 -v shipn
 
 Creá `.env.container` localmente con `NODE_ENV=production`, `PORT=8080` y una URI cuyo replica set sea alcanzable desde el contenedor, incluidos sus nombres de miembros anunciados. La red interna de Compose ya resuelve ese requisito mediante `mongo:27017`. La imagen final usa el usuario `node` y la instalación de producción reproducible mediante el lockfile. `SIGTERM` y `SIGINT` cierran HTTP, MongoDB y los transportes de logging con un plazo máximo de diez segundos.
 
-### Verificación manual en Docker Desktop
+### Verificación final en Docker Desktop
 
-El equipo confirmó las siguientes comprobaciones del despliegue con Compose:
+El 30/11/2026 se validó Compose con proyecto, etiqueta, puerto de host y volúmenes exclusivos para la demo:
 
-- Motor Docker operativo, construcción de la imagen sin caché exitosa y servicios API y MongoDB en estado `healthy`.
-- HTTP `200` en `/health` con entorno `production`, en Swagger UI y en el listado paginado de productos.
-- Replica set `rs0` con primario escribible.
-- API ejecutada como usuario `node`, con permisos de escritura para uploads y logs.
-- Persistencia de los volúmenes de uploads y logs tras recrear el contenedor, con registros en JSON estructurado.
-- Cierre ordenado con `ExitCode 0` y registro `ShipNow detenido`, seguido de un reinicio exitoso.
+- Compose construyó la imagen y los dos servicios alcanzaron el estado `healthy`. MongoDB eligió un primario escribible y la API se ejecutó con UID 1000.
+- Health respondió `200` con entorno `production`. Los cuatro listados paginados respondieron `200`. Mocks y diagnóstico de Winston respondieron `404` y sus operaciones quedaron fuera de OpenAPI en producción.
+- El flujo sintético llegó a `delivered` tanto en la entrega como en el pedido. El seguimiento devolvió el resumen del envío por ID de pedido.
+- Chrome cargó Swagger UI con 26 operaciones de producción. Ambos formularios multipart devolvieron `201`. Una carga con firma binaria inválida devolvió `400 INVALID_FILE_TYPE`.
+- Al recrear la API, se conservaron los datos y metadatos en MongoDB, el hash SHA-256 de ambos archivos y el registro de uploads en `combined.log`. Los servicios se detuvieron y la API salió con código 0.
 
 Compose conserva los volúmenes `mongo-data`, `uploads` y `logs` al reiniciar o al usar `docker compose down`. En una revisión aislada, usá un nombre de proyecto, un puerto y una etiqueta de imagen propios.

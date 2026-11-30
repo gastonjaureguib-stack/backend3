@@ -315,6 +315,35 @@ describe("Deliveries - Pruebas funcionales", () => {
     await mongoose.disconnect();
   });
 
+  it("documenta y devuelve los errores del pedido asociado al actualizar o cancelar", async () => {
+    const { default: swagger } = await import("../../src/config/swagger.config.js");
+    const { orderId } = await createOrder(ORDER_STATUS.PROCESSING);
+    const delivery = await createDelivery(orderId);
+    const paths = ["/api/deliveries/{id}", "/api/deliveries/{id}/cancel"];
+    const update = () => updateDelivery(delivery._id, {
+      deliveryAddress: "Av. de Pruebas 123",
+    });
+    const cancel = () => request(app).patch(`/api/deliveries/${delivery._id}/cancel`);
+
+    await Order.updateOne({ _id: orderId }, { status: ORDER_STATUS.PENDING });
+    for (const [index, send] of [update, cancel].entries()) {
+      const response = await send();
+      assertError(response, "DELIVERY_ORDER_NOT_ELIGIBLE", 409);
+      const examples = swagger.paths[paths[index]].patch.responses[409]
+        .content["application/json"].examples;
+      expect(examples[response.body.code].value).to.deep.equal(response.body);
+    }
+
+    await Order.deleteOne({ _id: orderId });
+    for (const [index, send] of [update, cancel].entries()) {
+      const response = await send();
+      assertError(response, "ORDER_NOT_FOUND", 404);
+      const examples = swagger.paths[paths[index]].patch.responses[404]
+        .content["application/json"].examples;
+      expect(examples[response.body.code].value).to.deep.equal(response.body);
+    }
+  });
+
   describe("GET /api/deliveries", () => {
     it("debe devolver un listado de entregas", async () => {
       const response = await request(app)

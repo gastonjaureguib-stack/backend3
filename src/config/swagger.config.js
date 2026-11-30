@@ -104,6 +104,9 @@ for (const [path, item] of Object.entries(swaggerConfig.paths)) {
     const codes = path.startsWith("/api/")
       ? ["RATE_LIMIT_EXCEEDED", "INVALID_JSON", "PAYLOAD_TOO_LARGE", "UNSUPPORTED_MEDIA_TYPE"]
       : [];
+    if (path.startsWith("/api/mocks/") || path === "/api/logger/test") {
+      codes.push("ROUTE_NOT_FOUND");
+    }
     if (operation.operationId === "createOrder" ||
         ["/api/products", "/api/products/{id}"].includes(path) && operation.requestBody) {
       codes.push("MONEY_OUT_OF_RANGE");
@@ -114,7 +117,11 @@ for (const [path, item] of Object.entries(swaggerConfig.paths)) {
     for (const code of codes) {
       const { statusCode, message } = errorDictionary[code];
       const response = operation.responses[statusCode] ??= { description: message };
+      if (code === "ROUTE_NOT_FOUND") {
+        response.description = "Endpoint interno accesible solo desde loopback en desarrollo o test.";
+      }
       if (statusCode === 429) {
+        response.description = "Límite de peticiones alcanzado en desarrollo o producción.";
         response.headers = { "Retry-After": {
           description: "Segundos hasta la apertura de la próxima ventana.",
           schema: { type: "integer", minimum: 1, maximum: 60 },

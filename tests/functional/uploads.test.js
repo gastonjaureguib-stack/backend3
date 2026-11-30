@@ -446,7 +446,9 @@ describe("Uploads - Pruebas funcionales", () => {
         .attach("document", pdf, { filename: "doc.pdf", contentType: "application/pdf" });
       expect(response.status).to.equal(201);
     }
-    errorResponse(await documentRequest().field("documentType", "other"), 409, "FILE_QUOTA_EXCEEDED");
+    const response = await documentRequest().field("documentType", "other");
+    errorResponse(response, 409, "FILE_QUOTA_EXCEEDED");
+    expect(response.body.message).to.equal("La entidad alcanzó su cuota de archivos");
     expect(await files()).to.have.lengthOf(10);
   });
 

@@ -2,7 +2,7 @@
 import mongoose from "mongoose";
 import app from "./app.js";
 import config from "./config/env.config.js";
-import { stopHealthChecks } from "./controllers/health.controller.js";
+import { stopHealthChecks } from "./services/health.service.js";
 import logger from "./config/logger.config.js";
 
 const startServer = async () => {

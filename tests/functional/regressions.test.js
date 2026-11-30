@@ -17,14 +17,15 @@ import deliveryRepository from "../../src/repositories/delivery.repository.js";
 
 describe("Regresiones de preentrega 8", () => {
   it("traduce errores del parser y añade una correlación a la respuesta", async () => {
-    for (const [type, body, status, code] of [
-      ["application/json", "{", 400, "INVALID_JSON"],
-      ["application/json", JSON.stringify({ text: "a".repeat(102401) }), 413, "PAYLOAD_TOO_LARGE"],
-      ["text/plain", "body", 415, "UNSUPPORTED_MEDIA_TYPE"],
+    for (const [type, body, status, code, message] of [
+      ["application/json", "{", 400, "INVALID_JSON", "El cuerpo JSON no es válido"],
+      ["application/json", JSON.stringify({ text: "a".repeat(102401) }), 413, "PAYLOAD_TOO_LARGE", "El cuerpo supera el tamaño permitido"],
+      ["text/plain", "body", 415, "UNSUPPORTED_MEDIA_TYPE", "El tipo o la codificación del cuerpo no se admite"],
     ]) {
       const response = await request(app).post("/api/users").set("Content-Type", type).send(body);
       expect(response.status).to.equal(status);
       expect(response.body.code).to.equal(code);
+      expect(response.body.message).to.equal(message);
       expect(response.headers["x-request-id"]).to.match(/^[0-9a-f-]{36}$/);
       expect(response.headers["x-content-type-options"]).to.equal("nosniff");
     }

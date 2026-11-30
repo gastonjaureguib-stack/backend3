@@ -1,4 +1,5 @@
 import { paginationParameters, paginatedResponse, invalidListQuery } from "../pagination.js";
+import errorDictionary from "../../utils/errorDictionary.js";
 import {
   ORDER_STATUS,
   ORDER_PRIORITY,
@@ -325,8 +326,8 @@ const orderPaths = {
         ),
 
         404: errorResponse(
-          "Pedido no encontrado.",
-          [errors.orderNotFound]
+          "Pedido o producto asociado no encontrado.",
+          [errors.orderNotFound, errorDictionary.PRODUCT_NOT_FOUND]
         ),
 
         409: errorResponse(

@@ -7,12 +7,29 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { setTimeout as delay } from "node:timers/promises";
 
 import app from "../../src/app.js";
 import config from "../../src/config/env.config.js";
 import logger from "../../src/config/logger.config.js";
 
 const execFileAsync = promisify(execFile);
+
+async function findLogEvent(filename, matches) {
+  const transport = logger.transports.find((item) => item.filename === filename);
+  const deadline = Date.now() + 3000;
+  while (Date.now() < deadline) {
+    const contents = await readFile(join(transport.dirname, filename), "utf8").catch((error) => {
+      if (error.code !== "ENOENT") throw error;
+      return "";
+    });
+    const lastCompleteLine = contents.lastIndexOf("\n");
+    const event = contents.slice(0, Math.max(0, lastCompleteLine))
+      .split("\n").filter(Boolean).map((line) => JSON.parse(line)).find(matches);
+    if (event) return event;
+    await delay(25);
+  }
+}
 
 describe("Logger - Pruebas funcionales", () => {
   it("debe responder con los seis niveles y sus prioridades en test", async () => {
@@ -40,21 +57,27 @@ describe("Logger - Pruebas funcionales", () => {
   it("registra JSON estructurado con el ID de la respuesta sin datos de la consulta", async () => {
     const response = await request(app).get("/api/no-existe?private=never-print-this");
     const requestId = response.headers["x-request-id"];
-    const filename = join(logger.transports.find((item) => item.filename === "combined.log").dirname, "combined.log");
-    const deadline = Date.now() + 3000;
-    let event;
-    while (!event && Date.now() < deadline) {
-      const contents = await readFile(filename, "utf8").catch((error) => {
-        if (error.code !== "ENOENT") throw error;
-        return "";
-      });
-      const line = contents.split("\n").find((item) => item.includes(requestId));
-      if (line) event = JSON.parse(line);
-      else await new Promise((resolve) => setTimeout(resolve, 25));
-    }
+    const event = await findLogEvent("combined.log", (entry) => entry.requestId === requestId);
     expect(event).to.include({ code: "ROUTE_NOT_FOUND", requestId, statusCode: 404, level: "warning" });
     expect(new Date(event.timestamp).toISOString()).to.equal(event.timestamp);
     expect(JSON.stringify(event)).not.to.include("never-print-this");
+  });
+
+  it("escribe errores en ambos archivos y actividad general solo en combined.log", async () => {
+    const marker = "Regresión de los transportes de archivo";
+    logger.info(marker);
+    logger.error(marker);
+    const events = await Promise.all([
+      findLogEvent("combined.log", (entry) => entry.message === marker && entry.level === "info"),
+      findLogEvent("combined.log", (entry) => entry.message === marker && entry.level === "error"),
+      findLogEvent("error.log", (entry) => entry.message === marker && entry.level === "error"),
+    ]);
+    expect(events.map((entry) => entry?.level)).to.deep.equal(["info", "error", "error"]);
+    const transport = logger.transports.find((item) => item.filename === "error.log");
+    const contents = await readFile(join(transport.dirname, transport.filename), "utf8");
+    const matching = contents.trim().split("\n").map((line) => JSON.parse(line))
+      .filter((entry) => entry.message === marker);
+    expect(matching.map((entry) => entry.level)).to.deep.equal(["error"]);
   });
 
   it("debe restringir Logger y Mocks y mantener Swagger y health en production", async () => {
